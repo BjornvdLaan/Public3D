@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>De Nederlandse Rijksoverheid in 3D</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+  }
+}
+</script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #1a1a2e; overflow: hidden; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
+#canvas { display: block; position: fixed; top: 0; left: 0; }
+#label-renderer { position: fixed; top: 0; left: 0; pointer-events: none; }
+
+/* Welcome screen */
+#welcome {
+  position: fixed; inset: 0; z-index: 200;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: linear-gradient(160deg, #AE1C28 0%, #AE1C28 33%, #FFFFFF 33%, #FFFFFF 66%, #21468B 66%, #21468B 100%);
+  transition: opacity 0.8s ease;
+}
+#welcome-card {
+  background: rgba(255,255,255,0.95); border-radius: 16px;
+  padding: 48px 56px; max-width: 540px; text-align: center;
+  box-shadow: 0 24px 80px rgba(0,0,0,0.4);
+}
+#welcome h1 { font-size: 2rem; color: #21468B; margin-bottom: 8px; font-weight: 800; }
+#welcome h2 { font-size: 1.1rem; color: #AE1C28; margin-bottom: 20px; font-weight: 600; }
+#welcome p { color: #444; line-height: 1.6; margin-bottom: 28px; font-size: 1rem; }
+#welcome-btn {
+  background: #21468B; color: white; border: none; border-radius: 8px;
+  padding: 14px 36px; font-size: 1.1rem; font-weight: 700; cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+}
+#welcome-btn:hover { background: #AE1C28; transform: scale(1.03); }
+
+/* Top bar */
+#topbar {
+  position: fixed; top: 0; left: 0; right: 0; height: 52px; z-index: 50;
+  background: rgba(20,30,60,0.92); backdrop-filter: blur(8px);
+  display: flex; align-items: center; padding: 0 16px; gap: 16px;
+  border-bottom: 2px solid rgba(255,255,255,0.1);
+}
+#topbar h1 { color: #fff; font-size: 1rem; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+#topbar span { color: #88aadd; font-size: 0.8rem; flex-shrink: 0; }
+#search-box {
+  flex: 1; max-width: 280px; background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.2); border-radius: 20px;
+  color: white; padding: 6px 14px; font-size: 0.85rem; outline: none;
+}
+#search-box::placeholder { color: rgba(255,255,255,0.45); }
+#search-box:focus { border-color: rgba(255,255,255,0.5); background: rgba(255,255,255,0.18); }
+
+/* Info panel */
+#info-panel {
+  position: fixed; top: 52px; right: -380px; width: 360px;
+  bottom: 0; z-index: 60; background: #fff;
+  box-shadow: -4px 0 24px rgba(0,0,0,0.25);
+  transition: right 0.35s cubic-bezier(0.4,0,0.2,1);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#info-panel.open { right: 0; }
+#info-header {
+  padding: 20px 20px 16px; color: white; flex-shrink: 0;
+  background: #21468B;
+}
+#info-header .ministry-abbr {
+  font-size: 0.75rem; font-weight: 700; letter-spacing: 2px;
+  opacity: 0.85; text-transform: uppercase; margin-bottom: 4px;
+}
+#info-header h2 { font-size: 1.2rem; font-weight: 800; line-height: 1.2; margin-bottom: 4px; }
+#info-header .minister { font-size: 0.85rem; opacity: 0.9; }
+#info-body { overflow-y: auto; flex: 1; padding: 16px 20px; }
+#info-body .desc { color: #333; line-height: 1.5; font-size: 0.9rem; margin-bottom: 12px; }
+#info-body .stat { font-size: 0.78rem; color: #888; margin-bottom: 16px; }
+#info-body h3 { font-size: 0.75rem; font-weight: 700; letter-spacing: 1.5px; color: #888; text-transform: uppercase; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid #eee; }
+.org-item { padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; background: #f7f8fa; }
+.org-item .org-name { font-weight: 700; font-size: 0.88rem; color: #222; margin-bottom: 2px; }
+.org-item .org-abbr { display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; color: white; margin-bottom: 4px; }
+.org-item .org-type { font-size: 0.72rem; color: #888; margin-bottom: 3px; }
+.org-item .org-desc { font-size: 0.8rem; color: #555; line-height: 1.4; }
+#close-btn {
+  position: absolute; top: 14px; right: 14px;
+  background: rgba(255,255,255,0.2); border: none; color: white;
+  width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+  font-size: 1rem; display: flex; align-items: center; justify-content: center;
+  transition: background 0.2s;
+}
+#close-btn:hover { background: rgba(255,255,255,0.35); }
+
+/* Legend */
+#legend {
+  position: fixed; bottom: 48px; left: 12px; z-index: 50;
+  background: rgba(20,30,60,0.88); backdrop-filter: blur(8px);
+  border-radius: 10px; padding: 10px 12px;
+  border: 1px solid rgba(255,255,255,0.1);
+  max-height: 320px; overflow-y: auto;
+}
+#legend h4 { color: rgba(255,255,255,0.6); font-size: 0.65rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 8px; }
+.legend-item {
+  display: flex; align-items: center; gap: 8px;
+  color: #ddeeff; font-size: 0.75rem; padding: 3px 4px; border-radius: 4px;
+  cursor: pointer; transition: background 0.15s; white-space: nowrap;
+}
+.legend-item:hover { background: rgba(255,255,255,0.12); }
+.legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+
+/* Controls hint */
+#controls-hint {
+  position: fixed; bottom: 12px; right: 12px; z-index: 50;
+  background: rgba(20,30,60,0.75); backdrop-filter: blur(6px);
+  border-radius: 8px; padding: 8px 12px;
+  color: rgba(255,255,255,0.6); font-size: 0.72rem; line-height: 1.6;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+
+/* CSS2D Labels */
+.building-label {
+  background: rgba(20,30,60,0.8); color: #fff;
+  padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700;
+  white-space: nowrap; pointer-events: none; border: 1px solid rgba(255,255,255,0.15);
+  text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+}
+.district-label {
+  color: #fff; font-size: 12px; font-weight: 800; white-space: nowrap;
+  pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,0.8), 0 0 8px rgba(0,0,0,0.5);
+  letter-spacing: 0.5px;
+}
+.binnenhof-label {
+  color: #FFD700; font-size: 13px; font-weight: 900; white-space: nowrap;
+  pointer-events: none; text-shadow: 0 0 8px rgba(255,215,0,0.8), 0 1px 3px rgba(0,0,0,0.9);
+}
+
+/* Tooltip */
+#tooltip {
+  position: fixed; z-index: 80; background: rgba(20,30,60,0.92);
+  color: white; padding: 6px 12px; border-radius: 6px; font-size: 0.8rem;
+  pointer-events: none; display: none; white-space: nowrap;
+  border: 1px solid rgba(255,255,255,0.15);
+}
+</style>
+</head>
+<body>
+
+<!-- Welcome Screen -->
+<div id="welcome">
+  <div id="welcome-card">
+    <h1>🏛️ De Rijksoverheid in 3D</h1>
+    <h2>Interactief overzicht van de Nederlandse overheid</h2>
+    <p>Verken alle 14 ministeries, hun uitvoeringsorganisaties, agentschappen en diensten als een kleurrijke 3D-stad. Klik op een gebouw om meer te leren!</p>
+    <button id="welcome-btn">Begin verkennen →</button>
+  </div>
+</div>
+
+<!-- Top bar -->
+<div id="topbar">
+  <h1>🏛️ Rijksoverheid 3D</h1>
+  <span>Nederland · Kabinet-Schoof 2024</span>
+  <input id="search-box" type="text" placeholder="Zoek organisatie... (bijv. RIVM, DUO)" autocomplete="off">
+</div>
+
+<!-- Info panel -->
+<div id="info-panel">
+  <div id="info-header">
+    <button id="close-btn">✕</button>
+    <div class="ministry-abbr" id="info-abbr">–</div>
+    <h2 id="info-name">–</h2>
+    <div class="minister" id="info-minister">–</div>
+  </div>
+  <div id="info-body">
+    <p class="desc" id="info-desc">–</p>
+    <p class="stat" id="info-stat">–</p>
+    <h3>Organisaties &amp; Diensten</h3>
+    <div id="info-orgs"></div>
+  </div>
+</div>
+
+<!-- Legend -->
+<div id="legend">
+  <h4>Ministeries</h4>
+  <div id="legend-items"></div>
+</div>
+
+<!-- Controls hint -->
+<div id="controls-hint">
+  🖱 Draaien: klik + sleep<br>
+  🔍 Zoomen: scroll<br>
+  👆 Selecteer: klik gebouw
+</div>
+
+<!-- Tooltip -->
+<div id="tooltip"></div>
+
+<canvas id="canvas"></canvas>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+// ─── GOVERNMENT DATA ──────────────────────────────────────────────────────────
+const MINISTRIES = [
+  {
+    id: 'AZ', name: 'Algemene Zaken', color: '#E8821A', hex: 0xE8821A,
+    minister: 'Dick Schoof', role: 'Minister-President',
+    desc: 'Het ministerie van de minister-president coördineert het beleid van het kabinet en adviseert de Kroon. Het is het kleinste maar machtigste ministerie van Nederland.',
+    employees: '~650 medewerkers',
+    orgs: [
+      { name: 'Rijksvoorlichtingsdienst', abbr: 'RVD', type: 'Directie', desc: 'Perscontact voor het Koninklijk Huis en het kabinet. Organiseert persconferenties van de minister-president.' },
+      { name: 'Dienst Publiek en Communicatie', abbr: 'DPC', type: 'Agentschap', desc: 'Informeert burgers over overheidsbeleid via rijksoverheid.nl en andere kanalen.' },
+      { name: 'Wetenschappelijke Raad voor het Regeringsbeleid', abbr: 'WRR', type: 'Adviesraad', desc: 'Onafhankelijk strategisch adviesorgaan dat de regering gevraagd en ongevraagd adviseert.' },
+    ]
+  },
+  {
+    id: 'BZK', name: 'Binnenlandse Zaken', color: '#1E6DB5', hex: 0x1E6DB5,
+    minister: 'Judith Uitermark', role: 'Minister van Binnenlandse Zaken',
+    desc: 'Verantwoordelijk voor de inrichting van de democratie, het openbaar bestuur, digitale overheid en woningmarkt. Beheert ook de Rijksdiensten die alle ministeries ondersteunen.',
+    employees: '~2.200 medewerkers',
+    orgs: [
+      { name: 'Logius', abbr: 'Logius', type: 'Agentschap', desc: 'Beheert DigiD, MijnOverheid, Berichtenbox en andere digitale overheidsdiensten voor burgers.' },
+      { name: 'Rijksdienst voor Identiteitsgegevens', abbr: 'RvIG', type: 'Agentschap', desc: 'Beheert de Basisregistratie Personen (BRP) en het paspoortproces.' },
+      { name: 'Rijksvastgoedbedrijf', abbr: 'RVB', type: 'Agentschap', desc: 'Beheert en ontwikkelt het vastgoed van de rijksoverheid, zoals gerechtsgebouwen en kazernes.' },
+      { name: 'Uitvoeringsorganisatie Bedrijfsvoering Rijk', abbr: 'UBR', type: 'Shared Service', desc: 'Levert HR, ICT en facilitaire diensten aan alle ministeries.' },
+    ]
+  },
+  {
+    id: 'BZ', name: 'Buitenlandse Zaken', color: '#7B3FA0', hex: 0x7B3FA0,
+    minister: 'Caspar Veldkamp', role: 'Minister van Buitenlandse Zaken',
+    desc: 'Verantwoordelijk voor het buitenlands beleid van Nederland, diplomatieke betrekkingen, consulaire dienstverlening en internationale samenwerking.',
+    employees: '~3.500 medewerkers',
+    orgs: [
+      { name: 'Consulaire Dienstverlening', abbr: 'Consulair', type: 'Directie', desc: 'Verstrekt visa en paspoorten aan Nederlanders in het buitenland en helpt bij noodsituaties.' },
+      { name: 'Buitenlandse Handel & Ontwikkelingssamenwerking', abbr: 'BHOS', type: 'Beleidsdirectie', desc: 'Bevordert Nederlandse handel in het buitenland en beheert ontwikkelingssamenwerking.' },
+      { name: 'Ambassades & Consulaten', abbr: '~150 posten', type: 'Buitenlandse dienst', desc: 'Vertegenwoordigt Nederland wereldwijd via circa 150 ambassades, consulaten en permanente vertegenwoordigingen.' },
+    ]
+  },
+  {
+    id: 'DEF', name: 'Defensie', color: '#4A7A3A', hex: 0x4A7A3A,
+    minister: 'Ruben Brekelmans', role: 'Minister van Defensie',
+    desc: 'Verantwoordelijk voor de nationale en internationale veiligheid via de krijgsmacht. Nederland investeert oplopend richting 2% van het BBP in defensie als NAVO-lid.',
+    employees: '~60.000 medewerkers',
+    orgs: [
+      { name: 'Koninklijke Landmacht', abbr: 'KL', type: 'Krijgsmachtdeel', desc: 'Het landleger van Nederland, verantwoordelijk voor grondoperaties binnen en buiten Nederland.' },
+      { name: 'Koninklijke Marine', abbr: 'KM', type: 'Krijgsmachtdeel', desc: 'De zeemacht van Nederland, inclusief mariniers. Bewaakt zee- en handelsroutes.' },
+      { name: 'Koninklijke Luchtmacht', abbr: 'KLu', type: 'Krijgsmachtdeel', desc: 'De luchtmacht van Nederland, o.a. met F-35 gevechtsvliegtuigen.' },
+      { name: 'Defensie Materieel Organisatie', abbr: 'DMO', type: 'Organisatie', desc: 'Koopt en beheert defensiematerieel zoals voertuigen, schepen en vliegtuigen.' },
+    ]
+  },
+  {
+    id: 'EZK', name: 'Economische Zaken', color: '#00A896', hex: 0x00A896,
+    minister: 'Dirk Beljaarts', role: 'Minister van Economische Zaken',
+    desc: 'Stimuleert innovatie, ondernemerschap en verduurzaming van de Nederlandse economie. Verantwoordelijk voor energiebeleid, klimaat en mededinging.',
+    employees: '~1.700 medewerkers',
+    orgs: [
+      { name: 'Rijksdienst voor Ondernemend Nederland', abbr: 'RVO', type: 'Uitvoeringsorganisatie', desc: 'Verstrekt subsidies, vergunningen en financiering aan ondernemers en innovatieve projecten.' },
+      { name: 'Centraal Bureau voor de Statistiek', abbr: 'CBS', type: 'ZBO', desc: 'Produceert officiële statistieken over alle aspecten van de Nederlandse samenleving.' },
+      { name: 'Autoriteit Consument & Markt', abbr: 'ACM', type: 'Toezichthouder', desc: 'Bewaakt eerlijke concurrentie, beschermt consumenten en reguleert netwerksectoren.' },
+      { name: 'Staatstoezicht op de Mijnen', abbr: 'SodM', type: 'Toezichthouder', desc: 'Houdt toezicht op de winning van delfstoffen en de veiligheid van mijnbouwactiviteiten.' },
+    ]
+  },
+  {
+    id: 'FIN', name: 'Financiën', color: '#1A3A8B', hex: 0x1A3A8B,
+    minister: 'Eelco Heinen', role: 'Minister van Financiën',
+    desc: 'Beheert de rijksfinanciën, het belastingbeleid en de financiële markten van Nederland. Stelt de rijksbegroting op en bewaakt de financiële gezondheid van de staat.',
+    employees: '~30.000 medewerkers (incl. Belastingdienst)',
+    orgs: [
+      { name: 'Belastingdienst', abbr: 'BD', type: 'Uitvoeringsorganisatie', desc: 'Heft en int belastingen en douane voor de rijksoverheid. Met ~25.000 medewerkers een van de grootste overheidsdiensten.' },
+      { name: 'Douane', abbr: 'Douane', type: 'Onderdeel Belastingdienst', desc: 'Controleert goederen bij de grens op het naleven van wetten en heffing van invoerrechten.' },
+      { name: 'Autoriteit Financiële Markten', abbr: 'AFM', type: 'Toezichthouder', desc: 'Houdt toezicht op de eerlijkheid en transparantie van financiële markten en producten.' },
+      { name: 'Bureau Financieel Toezicht', abbr: 'BFT', type: 'ZBO', desc: 'Houdt toezicht op notarissen en gerechtsdeurwaarders.' },
+    ]
+  },
+  {
+    id: 'IenW', name: 'Infrastructuur & Waterstaat', color: '#0096C7', hex: 0x0096C7,
+    minister: 'Barry Madlener', role: 'Minister van Infrastructuur en Waterstaat',
+    desc: 'Verantwoordelijk voor de aanleg en het beheer van rijkswegen, vaarwegen, waterkeringen en de bescherming van Nederland tegen overstromingen.',
+    employees: '~13.000 medewerkers',
+    orgs: [
+      { name: 'Rijkswaterstaat', abbr: 'RWS', type: 'Uitvoeringsorganisatie', desc: 'Beheert rijkswegen (snelwegen), vaarwegen en waterkeringen. Met ~10.000 medewerkers een van de grootste uitvoeringsorganisaties.' },
+      { name: 'Inspectie Leefomgeving en Transport', abbr: 'ILT', type: 'Inspectie', desc: 'Houdt toezicht op transport (luchtvaart, scheepvaart, rail), milieu en bouwen.' },
+      { name: 'KNMI', abbr: 'KNMI', type: 'ZBO', desc: 'Koninklijk Nederlands Meteorologisch Instituut. Doet weersverwachtingen, klimaatonderzoek en aardbevingsmonitoring.' },
+    ]
+  },
+  {
+    id: 'JenV', name: 'Justitie & Veiligheid', color: '#C0392B', hex: 0xC0392B,
+    minister: 'David van Weel', role: 'Minister van Justitie en Veiligheid',
+    desc: 'Verantwoordelijk voor de rechtsstaat, politie, rechtspraak, gevangeniswezen en crisisbeheersing. Bewaakt de veiligheid van burgers en de integriteit van de rechtsorde.',
+    employees: '~65.000 medewerkers',
+    orgs: [
+      { name: 'Immigratie- en Naturalisatiedienst', abbr: 'IND', type: 'Uitvoeringsorganisatie', desc: 'Beoordeelt aanvragen voor verblijfsvergunningen, asiel en naturalisatie.' },
+      { name: 'Dienst Justitiële Inrichtingen', abbr: 'DJI', type: 'Agentschap', desc: 'Beheert gevangenissen, tbs-klinieken en jeugdinrichtingen in Nederland.' },
+      { name: 'Centraal Justitieel Incassobureau', abbr: 'CJIB', type: 'Agentschap', desc: 'Int geldboetes, schadevergoedingen en andere rijksschulden voor justitie.' },
+      { name: 'Nationaal Archief', abbr: 'NArch', type: 'Agentschap', desc: 'Bewaart en beheert historische overheidsdocumenten en maakt ze toegankelijk voor iedereen.' },
+    ]
+  },
+  {
+    id: 'LVVN', name: 'Landbouw & Natuur', color: '#27AE60', hex: 0x27AE60,
+    minister: 'Femke Wiersma', role: 'Minister van Landbouw, Visserij, Voedselzekerheid en Natuur',
+    desc: 'Verantwoordelijk voor de agrarische sector, visserij, voedselveiligheid, dierenwelzijn en het behoud van de Nederlandse natuur en biodiversiteit.',
+    employees: '~4.500 medewerkers',
+    orgs: [
+      { name: 'Nederlandse Voedsel- en Warenautoriteit', abbr: 'NVWA', type: 'Toezichthouder', desc: 'Controleert de veiligheid van voedsel, consumentenproducten en het welzijn van dieren.' },
+      { name: 'Staatsbosbeheer', abbr: 'SBB', type: 'ZBO', desc: 'Beheert bossen, natuur en recreatiegebieden van de rijksoverheid. ~270.000 hectare natuur.' },
+      { name: 'RVO – Agro & Natuur', abbr: 'RVO Agro', type: 'Uitvoeringsorganisatie', desc: 'Verstrekt subsidies en vergunningen voor boeren, tuinders en natuurbeheerders.' },
+      { name: 'BIJ12', abbr: 'BIJ12', type: 'Interprovinciaal', desc: 'Uitvoeringsorganisatie die provincies helpt bij natuur- en faunaschade en subsidies.' },
+    ]
+  },
+  {
+    id: 'OCW', name: 'Onderwijs, Cultuur & Wetenschap', color: '#D4AC0D', hex: 0xD4AC0D,
+    minister: 'Eppo Bruins', role: 'Minister van Onderwijs, Cultuur en Wetenschap',
+    desc: 'Verantwoordelijk voor de kwaliteit van onderwijs op alle niveaus, wetenschappelijk onderzoek en het behoud van cultuurhistorisch erfgoed.',
+    employees: '~5.000 medewerkers',
+    orgs: [
+      { name: 'Dienst Uitvoering Onderwijs', abbr: 'DUO', type: 'Uitvoeringsorganisatie', desc: 'Verstrekt studiefinanciering, beheert onderwijsregisters en verwerkt examenuitslagen. ~3.000 medewerkers in Groningen.' },
+      { name: 'Inspectie van het Onderwijs', abbr: 'IvhO', type: 'Inspectie', desc: 'Houdt toezicht op de kwaliteit van alle scholen en onderwijsinstellingen in Nederland.' },
+      { name: 'Rijksmuseum', abbr: 'Rijksmuseum', type: 'Zelfstandige instelling', desc: 'Nationaal museum voor kunst en geschiedenis in Amsterdam, met o.a. de Nachtwacht van Rembrandt.' },
+      { name: 'Nederlands Forensisch Instituut', abbr: 'NFI', type: 'Agentschap', desc: 'Verricht forensisch onderzoek voor politie en justitie bij misdrijven.' },
+    ]
+  },
+  {
+    id: 'SZW', name: 'Sociale Zaken & Werkgelegenheid', color: '#E67E22', hex: 0xE67E22,
+    minister: 'Eddy van Hijum', role: 'Minister van Sociale Zaken en Werkgelegenheid',
+    desc: 'Verantwoordelijk voor een eerlijke arbeidsmarkt, sociale zekerheid en de aanpak van armoede. Regelt de WW, bijstand en arbeidsomstandighedenwetgeving.',
+    employees: '~2.200 medewerkers',
+    orgs: [
+      { name: 'UWV', abbr: 'UWV', type: 'ZBO', desc: 'Uitvoeringsinstituut Werknemersverzekeringen: voert WW, WAO, WIA en Wajong uit. ~19.000 medewerkers.' },
+      { name: 'Sociale Verzekeringsbank', abbr: 'SVB', type: 'ZBO', desc: 'Voert de AOW (staatspensioen), Kinderbijslag en andere volksverzekeringen uit.' },
+      { name: 'Inspectie SZW / NLA', abbr: 'NLA', type: 'Inspectie', desc: 'Houdt toezicht op arbeidsomstandigheden, arbeidsuitbuiting en naleving van arbeidswetten.' },
+    ]
+  },
+  {
+    id: 'VWS', name: 'Volksgezondheid, Welzijn & Sport', color: '#D63384', hex: 0xD63384,
+    minister: 'Fleur Agema', role: 'Minister van Volksgezondheid, Welzijn en Sport',
+    desc: 'Verantwoordelijk voor de volksgezondheid, de kwaliteit van de zorg, het welzijn van burgers en het bevorderen van sport en bewegen.',
+    employees: '~4.000 medewerkers',
+    orgs: [
+      { name: 'RIVM', abbr: 'RIVM', type: 'Agentschap', desc: 'Rijksinstituut voor Volksgezondheid en Milieu. Doet onderzoek naar infectieziekten, milieu en veiligheid. Bekend van COVID-adviezen.' },
+      { name: 'Inspectie Gezondheidszorg en Jeugd', abbr: 'IGJ', type: 'Inspectie', desc: 'Houdt toezicht op de kwaliteit en veiligheid van zorg voor patiënten en cliënten.' },
+      { name: 'College ter Beoordeling van Geneesmiddelen', abbr: 'CBG', type: 'ZBO', desc: 'Beoordeelt en registreert de veiligheid, werkzaamheid en kwaliteit van geneesmiddelen.' },
+      { name: 'CIBG', abbr: 'CIBG', type: 'Agentschap', desc: 'Beheert het BIG-register van zorgverleners en andere zorggerelateerde registers.' },
+    ]
+  },
+  {
+    id: 'VRO', name: 'Volkshuisvesting & Ruimtelijke Ordening', color: '#8E44AD', hex: 0x8E44AD,
+    minister: 'Mona Keijzer', role: 'Minister van Volkshuisvesting en Ruimtelijke Ordening',
+    desc: 'Verantwoordelijk voor het aanpakken van de woningnood, betaalbaar wonen en de ruimtelijke inrichting van Nederland. Nieuw ingesteld ministerie in 2022.',
+    employees: '~700 medewerkers',
+    orgs: [
+      { name: 'Huurcommissie', abbr: 'HC', type: 'ZBO', desc: 'Onafhankelijk bestuursorgaan dat beslist over geschillen over huurprijzen tussen huurders en verhuurders.' },
+      { name: 'Kadaster', abbr: 'Kadaster', type: 'ZBO', desc: 'Registreert eigendomsrechten van onroerend goed en beheert kaarten van Nederland.' },
+    ]
+  },
+  {
+    id: 'AM', name: 'Asiel & Migratie', color: '#795548', hex: 0x795548,
+    minister: 'Marjolein Faber', role: 'Minister van Asiel en Migratie',
+    desc: 'Verantwoordelijk voor het asiel- en migratiebeleid van Nederland. Dit ministerie is in 2024 opgericht om het migratievraagstuk als zelfstandig beleidsterrein te beheersen.',
+    employees: '~400 medewerkers',
+    orgs: [
+      { name: 'Centraal Orgaan opvang asielzoekers', abbr: 'COA', type: 'ZBO', desc: 'Regelt de opvang van asielzoekers in Nederland gedurende de asielprocedure.' },
+      { name: 'Dienst Terugkeer en Vertrek', abbr: 'DT&V', type: 'Uitvoeringsorganisatie', desc: 'Begeleidt de terugkeer naar het land van herkomst van mensen zonder verblijfsrecht.' },
+    ]
+  },
+];
+
+
+// ─── SCENE SETUP ──────────────────────────────────────────────────────────────
+const canvas = document.getElementById('canvas');
+const W = window.innerWidth, H = window.innerHeight;
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(W, H);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.setSize(W, H);
+labelRenderer.domElement.id = 'label-renderer';
+document.body.appendChild(labelRenderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87CEEB);
+scene.fog = new THREE.FogExp2(0x87CEEB, 0.0025);
+
+const camera = new THREE.PerspectiveCamera(55, W / H, 0.5, 800);
+camera.position.set(0, 140, 200);
+camera.lookAt(0, 0, 0);
+
+const controls = new OrbitControls(camera, labelRenderer.domElement);
+controls.target.set(0, 0, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.minDistance = 25;
+controls.maxDistance = 380;
+controls.maxPolarAngle = Math.PI / 2.08;
+controls.minPolarAngle = 0.15;
+
+// ─── LIGHTING ─────────────────────────────────────────────────────────────────
+const ambient = new THREE.AmbientLight(0xfff8f0, 0.65);
+scene.add(ambient);
+
+const sun = new THREE.DirectionalLight(0xfff5e0, 1.1);
+sun.position.set(80, 180, 60);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 600;
+sun.shadow.camera.left = -220;
+sun.shadow.camera.right = 220;
+sun.shadow.camera.top = 220;
+sun.shadow.camera.bottom = -220;
+sun.shadow.bias = -0.001;
+scene.add(sun);
+
+const fill = new THREE.DirectionalLight(0xb0d8ff, 0.35);
+fill.position.set(-60, 60, -80);
+scene.add(fill);
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+function hexToThree(hex) { return new THREE.Color(hex); }
+
+function lightenColor(hexColor, factor = 0.3) {
+  const c = new THREE.Color(hexColor);
+  c.r = Math.min(1, c.r + factor);
+  c.g = Math.min(1, c.g + factor);
+  c.b = Math.min(1, c.b + factor);
+  return c;
+}
+
+function darkenColor(hexColor, factor = 0.35) {
+  const c = new THREE.Color(hexColor);
+  c.r = Math.max(0, c.r * (1 - factor));
+  c.g = Math.max(0, c.g * (1 - factor));
+  c.b = Math.max(0, c.b * (1 - factor));
+  return c;
+}
+
+function mat(color, emissive = 0x000000) {
+  return new THREE.MeshLambertMaterial({ color, emissive });
+}
+
+function addLabel(text, parent, yOffset, className) {
+  const div = document.createElement('div');
+  div.className = className;
+  div.textContent = text;
+  const obj = new CSS2DObject(div);
+  obj.position.set(0, yOffset, 0);
+  parent.add(obj);
+  return obj;
+}
+
+// ─── BUILDING FACTORIES ───────────────────────────────────────────────────────
+const clickables = []; // all meshes that can be clicked
+
+function createWindow(parent, x, y, z, rotY = 0) {
+  const g = new THREE.BoxGeometry(1.1, 1.5, 0.12);
+  const m = new THREE.MeshLambertMaterial({ color: 0xADD8E6, transparent: true, opacity: 0.85 });
+  const mesh = new THREE.Mesh(g, m);
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = rotY;
+  parent.add(mesh);
+}
+
+function addWindowGrid(group, bw, bh, bd, minY = 2, step = 3.5) {
+  const cols = Math.max(1, Math.floor(bw / 2.8));
+  const rows = Math.max(1, Math.floor((bh - minY) / step));
+  const wSpacing = bw / (cols + 1);
+  // front face
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      createWindow(group, (c + 1) * wSpacing - bw / 2, minY + r * step, bd / 2 + 0.07);
+    }
+  }
+  // back face
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      createWindow(group, (c + 1) * wSpacing - bw / 2, minY + r * step, -bd / 2 - 0.07, Math.PI);
+    }
+  }
+}
+
+function createMinistryBuilding(ministry, position, height = 18) {
+  const group = new THREE.Group();
+  const color = new THREE.Color(ministry.color);
+  const dark = darkenColor(ministry.color, 0.4);
+  const bw = 10, bd = 10;
+
+  // Base/foundation
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(bw + 1, 0.8, bd + 1),
+    mat(dark)
+  );
+  base.position.y = 0.4;
+  base.receiveShadow = true;
+  group.add(base);
+
+  // Main body
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(bw, height, bd),
+    mat(color)
+  );
+  body.position.y = height / 2 + 0.8;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  body.userData = { ministryIndex: MINISTRIES.indexOf(ministry), type: 'ministry' };
+  group.add(body);
+  clickables.push(body);
+
+  // Roof (pyramid)
+  const roofH = bw * 0.45;
+  const roof = new THREE.Mesh(
+    new THREE.CylinderGeometry(0, bw * 0.73, roofH, 4),
+    mat(dark)
+  );
+  roof.position.y = height + 0.8 + roofH / 2;
+  roof.rotation.y = Math.PI / 4;
+  roof.castShadow = true;
+  group.add(roof);
+
+  // Door
+  const door = new THREE.Mesh(
+    new THREE.BoxGeometry(2.2, 3, 0.2),
+    mat(dark)
+  );
+  door.position.set(0, 2.3, bd / 2 + 0.8 + 0.1);
+  group.add(door);
+
+  // Door arch
+  const archGeo = new THREE.CylinderGeometry(1.1, 1.1, 0.2, 8, 1, false, 0, Math.PI);
+  const arch = new THREE.Mesh(archGeo, mat(dark));
+  arch.rotation.x = Math.PI / 2;
+  arch.rotation.z = Math.PI / 2;
+  arch.position.set(0, 3.9, bd / 2 + 0.8 + 0.1);
+  group.add(arch);
+
+  addWindowGrid(group, bw, height, bd + 1.6);
+
+  // Flagpole
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.12, 7, 6),
+    mat(0xCCCCCC)
+  );
+  pole.position.set(bw / 2 + 0.8, height + 0.8 + 3.5, 0);
+  group.add(pole);
+
+  const flag = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.8, 1.6),
+    new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide })
+  );
+  flag.position.set(bw / 2 + 0.8 + 1.4, height + 0.8 + 6.2, 0);
+  group.add(flag);
+
+  // Ministry abbreviation label
+  addLabel(ministry.id, group, height + 0.8 + roofH + 2.5, 'building-label');
+
+  group.position.copy(position);
+  scene.add(group);
+  return group;
+}
+
+function createAgencyBuilding(ministry, orgIndex, position, height = 8) {
+  const group = new THREE.Group();
+  const color = lightenColor(ministry.color, 0.15);
+  const dark = darkenColor(ministry.color, 0.3);
+  const bw = 6, bd = 6;
+
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(bw, height, bd),
+    mat(color)
+  );
+  body.position.y = height / 2 + 0.3;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  body.userData = { ministryIndex: MINISTRIES.indexOf(ministry), orgIndex, type: 'agency' };
+  group.add(body);
+  clickables.push(body);
+
+  // Flat roof with parapet
+  const roofFlat = new THREE.Mesh(
+    new THREE.BoxGeometry(bw + 0.5, 0.6, bd + 0.5),
+    mat(dark)
+  );
+  roofFlat.position.y = height + 0.3 + 0.3;
+  roofFlat.castShadow = true;
+  group.add(roofFlat);
+
+  // Small chimney
+  const chimney = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.3, 0.35, 1.5, 6),
+    mat(dark)
+  );
+  chimney.position.set(bw / 4, height + 0.3 + 0.6 + 0.75, bd / 4);
+  group.add(chimney);
+
+  addWindowGrid(group, bw, height, bd + 0.5, 1.5, 3);
+
+  // Door
+  const door = new THREE.Mesh(
+    new THREE.BoxGeometry(1.4, 2.2, 0.15),
+    mat(dark)
+  );
+  door.position.set(0, 1.4, bd / 2 + 0.3 + 0.08);
+  group.add(door);
+
+  const org = ministry.orgs[orgIndex];
+  if (org) addLabel(org.abbr, group, height + 0.3 + 0.6 + 2, 'building-label');
+
+  group.position.copy(position);
+  scene.add(group);
+  return group;
+}
+
+function createTree(x, z, height = 5) {
+  const group = new THREE.Group();
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.25, 0.35, height * 0.38, 6),
+    mat(0x6B3A2A)
+  );
+  trunk.position.y = height * 0.19;
+  trunk.castShadow = true;
+  group.add(trunk);
+
+  const greens = [0x2ECC71, 0x27AE60, 0x1E8449];
+  for (let i = 0; i < 3; i++) {
+    const cone = new THREE.Mesh(
+      new THREE.ConeGeometry(height * (0.28 - i * 0.04), height * (0.35 - i * 0.02), 7),
+      mat(greens[i % 3])
+    );
+    cone.position.y = height * (0.38 + i * 0.28);
+    cone.castShadow = true;
+    group.add(cone);
+  }
+  group.position.set(x, 0, z);
+  scene.add(group);
+}
+
+function createStreetLamp(x, z) {
+  const group = new THREE.Group();
+  const post = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.18, 8, 6),
+    mat(0x555566)
+  );
+  post.position.y = 4;
+  group.add(post);
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.45, 8, 6),
+    new THREE.MeshLambertMaterial({ color: 0xFFEEAA, emissive: 0xFFCC44, emissiveIntensity: 0.6 })
+  );
+  head.position.y = 8.5;
+  group.add(head);
+  group.position.set(x, 0, z);
+  scene.add(group);
+}
+
+
+// ─── BINNENHOF ────────────────────────────────────────────────────────────────
+function createBinnenhof() {
+  const group = new THREE.Group();
+  const sandstone = 0xC8B89A;
+  const stoneDark = 0x8B7355;
+
+  // Main Ridderzaal hall
+  const ridderzaal = new THREE.Mesh(
+    new THREE.BoxGeometry(16, 12, 24),
+    mat(sandstone)
+  );
+  ridderzaal.position.set(0, 6, 0);
+  ridderzaal.castShadow = true;
+  ridderzaal.receiveShadow = true;
+  ridderzaal.userData = { type: 'binnenhof' };
+  group.add(ridderzaal);
+  clickables.push(ridderzaal);
+
+  // Gothic spire on Ridderzaal
+  const spireBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.8, 2.4, 4, 8),
+    mat(stoneDark)
+  );
+  spireBase.position.set(0, 14, 0);
+  group.add(spireBase);
+
+  const spire = new THREE.Mesh(
+    new THREE.CylinderGeometry(0, 1.6, 9, 8),
+    mat(stoneDark)
+  );
+  spire.position.set(0, 20.5, 0);
+  spire.castShadow = true;
+  group.add(spire);
+
+  // Spire tip ball (gold)
+  const ball = new THREE.Mesh(
+    new THREE.SphereGeometry(0.5, 8, 6),
+    new THREE.MeshLambertMaterial({ color: 0xFFD700, emissive: 0xAA8800, emissiveIntensity: 0.3 })
+  );
+  ball.position.set(0, 25.5, 0);
+  group.add(ball);
+
+  // Side wings
+  const wingGeo = new THREE.BoxGeometry(10, 9, 14);
+  const wingMat = mat(0xD4C4A8);
+  [-14, 14].forEach(x => {
+    const wing = new THREE.Mesh(wingGeo, wingMat);
+    wing.position.set(x, 4.5, 0);
+    wing.castShadow = true;
+    wing.receiveShadow = true;
+    group.add(wing);
+    // Wing roof
+    const wingRoof = new THREE.Mesh(
+      new THREE.CylinderGeometry(0, 7, 4, 4),
+      mat(stoneDark)
+    );
+    wingRoof.position.set(x, 11, 0);
+    wingRoof.rotation.y = Math.PI / 4;
+    wingRoof.castShadow = true;
+    group.add(wingRoof);
+  });
+
+  // Corner towers (4)
+  [[-22, -14], [-22, 14], [22, -14], [22, 14]].forEach(([x, z]) => {
+    const tower = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.2, 2.5, 13, 8),
+      mat(sandstone)
+    );
+    tower.position.set(x, 6.5, z);
+    tower.castShadow = true;
+    group.add(tower);
+    const towerSpire = new THREE.Mesh(
+      new THREE.CylinderGeometry(0, 2, 5, 8),
+      mat(stoneDark)
+    );
+    towerSpire.position.set(x, 16, z);
+    group.add(towerSpire);
+  });
+
+  // Tweede Kamer building
+  const tk = new THREE.Mesh(
+    new THREE.BoxGeometry(20, 8, 18),
+    mat(0xD4C098)
+  );
+  tk.position.set(0, 4, -24);
+  tk.castShadow = true;
+  tk.receiveShadow = true;
+  tk.userData = { type: 'binnenhof' };
+  group.add(tk);
+  clickables.push(tk);
+
+  const tkRoof = new THREE.Mesh(
+    new THREE.CylinderGeometry(0, 12, 5, 4),
+    mat(stoneDark)
+  );
+  tkRoof.position.set(0, 10.5, -24);
+  tkRoof.rotation.y = Math.PI / 4;
+  group.add(tkRoof);
+
+  // Eerste Kamer
+  const ek = new THREE.Mesh(
+    new THREE.BoxGeometry(14, 7, 12),
+    mat(0xC4B48A)
+  );
+  ek.position.set(0, 3.5, 24);
+  ek.castShadow = true;
+  ek.receiveShadow = true;
+  ek.userData = { type: 'binnenhof' };
+  group.add(ek);
+  clickables.push(ek);
+
+  const ekRoof = new THREE.Mesh(
+    new THREE.CylinderGeometry(0, 8, 4, 4),
+    mat(stoneDark)
+  );
+  ekRoof.position.set(0, 9, 24);
+  ekRoof.rotation.y = Math.PI / 4;
+  group.add(ekRoof);
+
+  // Dutch flag on Binnenhof
+  const flagPole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.15, 0.15, 10, 6),
+    mat(0xCCCCCC)
+  );
+  flagPole.position.set(-12, 18, -13);
+  group.add(flagPole);
+
+  const stripeH = 1.5;
+  const flagColors = [0xAE1C28, 0xFFFFFF, 0x21468B];
+  flagColors.forEach((c, i) => {
+    const stripe = new THREE.Mesh(
+      new THREE.PlaneGeometry(4, stripeH),
+      new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide })
+    );
+    stripe.position.set(-10, 25 - i * stripeH, -13);
+    group.add(stripe);
+  });
+
+  // Binnenhof label
+  addLabel('🏛 Binnenhof', group, 28, 'binnenhof-label');
+
+  scene.add(group);
+  return group;
+}
+
+// ─── GROUND & ENVIRONMENT ─────────────────────────────────────────────────────
+function buildGround() {
+  // Main ground
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(700, 700),
+    new THREE.MeshLambertMaterial({ color: 0x4A7C59 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Binnenhof plaza (cobblestones)
+  const plaza = new THREE.Mesh(
+    new THREE.CircleGeometry(40, 32),
+    new THREE.MeshLambertMaterial({ color: 0xD4C8A8 })
+  );
+  plaza.rotation.x = -Math.PI / 2;
+  plaza.position.y = 0.05;
+  scene.add(plaza);
+
+  // Hofvijver (the pond)
+  const vijver = new THREE.Mesh(
+    new THREE.CircleGeometry(22, 32),
+    new THREE.MeshLambertMaterial({ color: 0x2980B9, transparent: true, opacity: 0.85 })
+  );
+  vijver.rotation.x = -Math.PI / 2;
+  vijver.position.set(28, 0.15, 0);
+  scene.add(vijver);
+
+  // Canals
+  const canalMat = new THREE.MeshLambertMaterial({ color: 0x2471A3, transparent: true, opacity: 0.75 });
+  const canalPairs = [
+    [0, -85, 240, 5, true],
+    [-85, 0, 5, 240, false],
+    [85, 0, 5, 240, false],
+    [0, 85, 240, 5, true],
+  ];
+  canalPairs.forEach(([x, z, w, d]) => {
+    const canal = new THREE.Mesh(new THREE.PlaneGeometry(w, d), canalMat);
+    canal.rotation.x = -Math.PI / 2;
+    canal.position.set(x, 0.1, z);
+    scene.add(canal);
+  });
+
+  // Roads (radial + ring)
+  const roadMat = new THREE.MeshLambertMaterial({ color: 0x7F8C8D });
+  // Ring road inner
+  const innerRingGeom = new THREE.RingGeometry(40, 48, 40);
+  const innerRing = new THREE.Mesh(innerRingGeom, roadMat);
+  innerRing.rotation.x = -Math.PI / 2;
+  innerRing.position.y = 0.08;
+  scene.add(innerRing);
+
+  // Ring road outer
+  const outerRingGeom = new THREE.RingGeometry(90, 98, 48);
+  const outerRing = new THREE.Mesh(outerRingGeom, roadMat);
+  outerRing.rotation.x = -Math.PI / 2;
+  outerRing.position.y = 0.08;
+  scene.add(outerRing);
+
+  // Radial roads
+  for (let i = 0; i < 14; i++) {
+    const angle = (i / 14) * Math.PI * 2;
+    const road = new THREE.Mesh(
+      new THREE.PlaneGeometry(5, 160),
+      roadMat
+    );
+    road.rotation.x = -Math.PI / 2;
+    road.rotation.z = -angle;
+    road.position.set(Math.cos(angle) * 80, 0.09, Math.sin(angle) * 80);
+    scene.add(road);
+  }
+}
+
+// ─── DISTRICT GROUND PAD ──────────────────────────────────────────────────────
+function createDistrictPad(x, z, color) {
+  const hexColor = new THREE.Color(color);
+  hexColor.multiplyScalar(0.38);
+  const pad = new THREE.Mesh(
+    new THREE.CircleGeometry(22, 16),
+    new THREE.MeshLambertMaterial({ color: hexColor })
+  );
+  pad.rotation.x = -Math.PI / 2;
+  pad.position.set(x, 0.06, z);
+  scene.add(pad);
+}
+
+
+// ─── TOWN GENERATION ─────────────────────────────────────────────────────────
+// Ministry positions stored for camera fly-to
+const ministryPositions = {};
+
+function placeMinistryDistrict(ministry, cx, cz, angle) {
+  ministryPositions[ministry.id] = new THREE.Vector3(cx, 0, cz);
+  createDistrictPad(cx, cz, ministry.color);
+
+  // District name label (on ground)
+  const nameGroup = new THREE.Group();
+  nameGroup.position.set(cx, 0, cz);
+  scene.add(nameGroup);
+  addLabel(ministry.id, nameGroup, 1.5, 'district-label');
+
+  // Ministry building at center-ish of district
+  const mPos = new THREE.Vector3(cx, 0, cz);
+  const employeeCount = parseInt(ministry.employees) || 2000;
+  const mainH = Math.max(14, Math.min(24, 12 + Math.log10(employeeCount + 1) * 4));
+  createMinistryBuilding(ministry, mPos, mainH);
+
+  // Agency buildings orbiting the main building
+  const numOrgs = ministry.orgs.length;
+  ministry.orgs.forEach((org, i) => {
+    const spreadAngle = angle + ((i - (numOrgs - 1) / 2) * 0.55);
+    const dist = 13 + (i % 2) * 3;
+    const ax = cx + Math.cos(spreadAngle + Math.PI / 2) * dist;
+    const az = cz + Math.sin(spreadAngle + Math.PI / 2) * dist;
+    const orgH = 6 + (i % 3) * 2.5;
+    createAgencyBuilding(ministry, i, new THREE.Vector3(ax, 0, az), orgH);
+  });
+
+  // Trees
+  const treeAngles = [angle + 1.2, angle - 1.1, angle + 1.8];
+  treeAngles.forEach((ta, ti) => {
+    const tr = 16 + ti * 2;
+    createTree(cx + Math.cos(ta) * tr, cz + Math.sin(ta) * tr, 4 + ti);
+  });
+
+  // Street lamps
+  createStreetLamp(cx + Math.cos(angle + 0.8) * 11, cz + Math.sin(angle + 0.8) * 11);
+  createStreetLamp(cx + Math.cos(angle - 0.8) * 11, cz + Math.sin(angle - 0.8) * 11);
+}
+
+function generateTown() {
+  buildGround();
+  createBinnenhof();
+
+  // Scatter some trees around
+  const rng = (n) => (Math.sin(n * 127.1 + 311.7) * 0.5 + 0.5);
+  for (let i = 0; i < 40; i++) {
+    const a = rng(i) * Math.PI * 2;
+    const r = 145 + rng(i + 100) * 50;
+    createTree(Math.cos(a) * r, Math.sin(a) * r, 3 + rng(i + 200) * 4);
+  }
+
+  // Place all 14 ministries:
+  // Inner ring: first 6 (radius 65)
+  const innerR = 65;
+  for (let i = 0; i < 6; i++) {
+    const angle = (i / 6) * Math.PI * 2 - Math.PI / 2;
+    const x = Math.cos(angle) * innerR;
+    const z = Math.sin(angle) * innerR;
+    placeMinistryDistrict(MINISTRIES[i], x, z, angle);
+  }
+  // Outer ring: remaining 8 (radius 118)
+  const outerR = 118;
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2 - Math.PI / 6;
+    const x = Math.cos(angle) * outerR;
+    const z = Math.sin(angle) * outerR;
+    placeMinistryDistrict(MINISTRIES[6 + i], x, z, angle);
+  }
+}
+
+generateTown();
+
+// ─── LEGEND ───────────────────────────────────────────────────────────────────
+const legendContainer = document.getElementById('legend-items');
+MINISTRIES.forEach(m => {
+  const item = document.createElement('div');
+  item.className = 'legend-item';
+  item.innerHTML = `<div class="legend-dot" style="background:${m.color}"></div>${m.id} – ${m.name}`;
+  item.addEventListener('click', () => flyToMinistry(m.id));
+  legendContainer.appendChild(item);
+});
+
+// ─── CAMERA FLY-TO ────────────────────────────────────────────────────────────
+let flyTarget = null;
+let flyLook = null;
+let flyProgress = 0;
+
+function flyToMinistry(id) {
+  const pos = ministryPositions[id];
+  if (!pos) return;
+  camStartPos.copy(camera.position);
+  camStartTarget.copy(controls.target);
+  flyTarget = new THREE.Vector3(pos.x, 55, pos.z + 60);
+  flyLook = pos.clone();
+  flyProgress = 0;
+}
+
+
+// ─── INTERACTION ──────────────────────────────────────────────────────────────
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+const tooltip = document.getElementById('tooltip');
+const infoPanel = document.getElementById('info-panel');
+
+let hoveredMesh = null;
+const originalEmissives = new Map();
+
+function getPointerNDC(event) {
+  const rect = canvas.getBoundingClientRect();
+  const x = (event.clientX - rect.left) / rect.width * 2 - 1;
+  const y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+  return { x, y };
+}
+
+function castRay(ndcX, ndcY) {
+  mouse.set(ndcX, ndcY);
+  raycaster.setFromCamera(mouse, camera);
+  return raycaster.intersectObjects(clickables, false);
+}
+
+function setEmissive(mesh, color) {
+  if (!mesh || !mesh.material) return;
+  if (!originalEmissives.has(mesh)) {
+    originalEmissives.set(mesh, mesh.material.emissive.clone());
+  }
+  mesh.material.emissive.set(color);
+}
+
+function resetEmissive(mesh) {
+  if (!mesh || !mesh.material) return;
+  const orig = originalEmissives.get(mesh);
+  if (orig) mesh.material.emissive.copy(orig);
+  else mesh.material.emissive.set(0x000000);
+}
+
+canvas.addEventListener('mousemove', (e) => {
+  const { x, y } = getPointerNDC(e);
+  const hits = castRay(x, y);
+
+  if (hits.length > 0) {
+    const mesh = hits[0].object;
+    if (mesh !== hoveredMesh) {
+      if (hoveredMesh) resetEmissive(hoveredMesh);
+      hoveredMesh = mesh;
+      setEmissive(mesh, 0x333322);
+      canvas.style.cursor = 'pointer';
+    }
+    // Show tooltip
+    const ud = mesh.userData;
+    let tipText = '';
+    if (ud.type === 'binnenhof') tipText = '🏛 Binnenhof – Hart van de democratie';
+    else if (ud.type === 'ministry') tipText = `🏢 ${MINISTRIES[ud.ministryIndex].name}`;
+    else if (ud.type === 'agency') {
+      const m = MINISTRIES[ud.ministryIndex];
+      tipText = `🔹 ${m.orgs[ud.orgIndex]?.name || ''}`;
+    }
+    tooltip.textContent = tipText;
+    tooltip.style.display = 'block';
+    tooltip.style.left = (e.clientX + 14) + 'px';
+    tooltip.style.top = (e.clientY - 30) + 'px';
+  } else {
+    if (hoveredMesh) {
+      resetEmissive(hoveredMesh);
+      hoveredMesh = null;
+    }
+    canvas.style.cursor = 'default';
+    tooltip.style.display = 'none';
+  }
+});
+
+canvas.addEventListener('click', (e) => {
+  const { x, y } = getPointerNDC(e);
+  const hits = castRay(x, y);
+  if (hits.length === 0) { closePanel(); return; }
+
+  const ud = hits[0].object.userData;
+  if (ud.type === 'binnenhof') showBinnenhofPanel();
+  else if (ud.type === 'ministry') showMinistryPanel(MINISTRIES[ud.ministryIndex]);
+  else if (ud.type === 'agency') showMinistryPanel(MINISTRIES[ud.ministryIndex], ud.orgIndex);
+});
+
+function closePanel() {
+  infoPanel.classList.remove('open');
+}
+
+document.getElementById('close-btn').addEventListener('click', closePanel);
+
+function showMinistryPanel(ministry, highlightOrg = null) {
+  const header = document.getElementById('info-header');
+  header.style.background = ministry.color;
+  document.getElementById('info-abbr').textContent = ministry.id + ' — Ministerie';
+  document.getElementById('info-name').textContent = ministry.name;
+  document.getElementById('info-minister').textContent = `${ministry.minister} · ${ministry.role}`;
+  document.getElementById('info-desc').textContent = ministry.desc;
+  document.getElementById('info-stat').textContent = `👥 ${ministry.employees}`;
+
+  const orgsDiv = document.getElementById('info-orgs');
+  orgsDiv.innerHTML = '';
+  ministry.orgs.forEach((org, i) => {
+    const div = document.createElement('div');
+    div.className = 'org-item';
+    if (i === highlightOrg) div.style.border = `2px solid ${ministry.color}`;
+    div.innerHTML = `
+      <div class="org-name">${org.name}</div>
+      <span class="org-abbr" style="background:${ministry.color}">${org.abbr}</span>
+      <div class="org-type">${org.type}</div>
+      <div class="org-desc">${org.desc}</div>
+    `;
+    orgsDiv.appendChild(div);
+  });
+  infoPanel.classList.add('open');
+  if (highlightOrg !== null) {
+    setTimeout(() => {
+      const items = orgsDiv.querySelectorAll('.org-item');
+      if (items[highlightOrg]) items[highlightOrg].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 400);
+  }
+}
+
+function showBinnenhofPanel() {
+  const header = document.getElementById('info-header');
+  header.style.background = '#8B7355';
+  document.getElementById('info-abbr').textContent = 'Historisch Complex · Den Haag';
+  document.getElementById('info-name').textContent = 'Het Binnenhof';
+  document.getElementById('info-minister').textContent = 'Regeringscentrum van Nederland';
+  document.getElementById('info-desc').textContent = 'Het Binnenhof in Den Haag is het politieke hart van Nederland. Al eeuwenlang komen hier de Staten-Generaal bijeen. De Ridderzaal (het middelpunt) wordt gebruikt voor de Troonrede op Prinsjesdag. De Tweede Kamer en Eerste Kamer vergaderen hier.';
+  document.getElementById('info-stat').textContent = '📍 Binnenhof 1A, Den Haag · Gebouwd ~13e eeuw';
+
+  const orgsDiv = document.getElementById('info-orgs');
+  orgsDiv.innerHTML = '';
+  const rooms = [
+    { name: 'Ridderzaal', abbr: '1280', type: 'Historische zaal', desc: 'De gotische hal waar elk jaar op Prinsjesdag de troonrede wordt voorgelezen door de Koning.' },
+    { name: 'Tweede Kamer', abbr: '150 zetels', type: 'Lagerhuis', desc: 'Volksvertegenwoordiging met 150 gekozen leden. Maakt en controleert wetgeving.' },
+    { name: 'Eerste Kamer', abbr: '75 zetels', type: 'Hogerhuis / Senaat', desc: 'Controleert wetsvoorstellen van de Tweede Kamer. Leden worden indirect gekozen door provincies.' },
+    { name: 'Ministerraad', abbr: 'Vrijdag', type: 'Wekelijks overleg', desc: 'De ministers vergaderen wekelijks op vrijdag in het Torentje om het regeringsbeleid te coördineren.' },
+  ];
+  rooms.forEach(r => {
+    const div = document.createElement('div');
+    div.className = 'org-item';
+    div.innerHTML = `
+      <div class="org-name">${r.name}</div>
+      <span class="org-abbr" style="background:#8B7355">${r.abbr}</span>
+      <div class="org-type">${r.type}</div>
+      <div class="org-desc">${r.desc}</div>
+    `;
+    orgsDiv.appendChild(div);
+  });
+  infoPanel.classList.add('open');
+}
+
+// ─── SEARCH ───────────────────────────────────────────────────────────────────
+document.getElementById('search-box').addEventListener('input', (e) => {
+  const q = e.target.value.toLowerCase().trim();
+  if (!q) return;
+
+  for (const ministry of MINISTRIES) {
+    if (ministry.name.toLowerCase().includes(q) || ministry.id.toLowerCase().includes(q)) {
+      showMinistryPanel(ministry);
+      flyToMinistry(ministry.id);
+      return;
+    }
+    for (let i = 0; i < ministry.orgs.length; i++) {
+      const org = ministry.orgs[i];
+      if (org.name.toLowerCase().includes(q) || org.abbr.toLowerCase().includes(q)) {
+        showMinistryPanel(ministry, i);
+        flyToMinistry(ministry.id);
+        return;
+      }
+    }
+  }
+});
+
+// ─── WELCOME SCREEN ───────────────────────────────────────────────────────────
+document.getElementById('welcome-btn').addEventListener('click', () => {
+  const w = document.getElementById('welcome');
+  w.style.opacity = '0';
+  w.style.pointerEvents = 'none';
+  setTimeout(() => w.style.display = 'none', 800);
+});
+
+// ─── RESIZE ───────────────────────────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  const W = window.innerWidth, H = window.innerHeight;
+  camera.aspect = W / H;
+  camera.updateProjectionMatrix();
+  renderer.setSize(W, H);
+  labelRenderer.setSize(W, H);
+});
+
+
+// ─── ANIMATION LOOP ───────────────────────────────────────────────────────────
+const clock = new THREE.Clock();
+const camStartPos = camera.position.clone();
+const camStartTarget = controls.target.clone();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const delta = clock.getDelta();
+
+  // Camera fly animation
+  if (flyTarget) {
+    flyProgress = Math.min(1, flyProgress + delta * 1.4);
+    const ease = 1 - Math.pow(1 - flyProgress, 3);
+    camera.position.lerpVectors(camStartPos, flyTarget, ease);
+    controls.target.lerpVectors(camStartTarget, flyLook, ease);
+    camera.lookAt(controls.target);
+    if (flyProgress >= 1) {
+      flyTarget = null;
+      camStartPos.copy(camera.position);
+      camStartTarget.copy(controls.target);
+    }
+  }
+
+  controls.update();
+
+  // Gentle flag wave (scale animation on flag meshes would be complex; skip for perf)
+
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+}
+
+animate();
+
+</script>
+</body>
+</html>
