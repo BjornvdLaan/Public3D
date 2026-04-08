@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EU Policy Journey: From Idea to Law</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+  }
+}
+</script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #060e24; overflow: hidden; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
+#canvas { display: block; position: fixed; top: 0; left: 0; }
+#label-renderer { position: fixed; top: 0; left: 0; pointer-events: none; }
+
+/* ── Welcome ── */
+#welcome {
+  position: fixed; inset: 0; z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(160deg, #003399 0%, #001a66 55%, #000d33 100%);
+  transition: opacity 0.9s ease;
+}
+#welcome.hidden { opacity: 0; pointer-events: none; }
+#welcome-card {
+  background: rgba(255,255,255,0.07); border: 1px solid rgba(255,204,0,0.25);
+  border-radius: 18px; padding: 52px 56px; max-width: 560px; text-align: center;
+  backdrop-filter: blur(24px); box-shadow: 0 32px 80px rgba(0,0,0,0.5);
+}
+.eu-emblem { font-size: 36px; letter-spacing: 6px; margin-bottom: 22px; }
+#welcome-card h1 { font-size: 1.9rem; font-weight: 800; color: #FFCC00; margin-bottom: 6px; }
+#welcome-card h2 { font-size: 1rem; color: rgba(255,255,255,0.6); font-weight: 400; margin-bottom: 22px; letter-spacing: 1px; }
+#welcome-card p  { font-size: 0.95rem; line-height: 1.75; color: rgba(255,255,255,0.82); margin-bottom: 32px; }
+#welcome-btn {
+  background: #FFCC00; color: #003399; border: none; border-radius: 8px;
+  padding: 14px 40px; font-size: 1.05rem; font-weight: 700; cursor: pointer;
+  transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+}
+#welcome-btn:hover { background: #FFD633; transform: translateY(-2px); box-shadow: 0 10px 28px rgba(255,204,0,0.35); }
+
+/* ── Story Panel (left) ── */
+#story-panel {
+  position: fixed; left: 0; top: 0; bottom: 0; width: 370px; z-index: 50;
+  background: linear-gradient(180deg, rgba(0,15,50,0.97) 0%, rgba(0,8,30,0.97) 100%);
+  border-right: 1px solid rgba(255,204,0,0.18);
+  backdrop-filter: blur(20px);
+  display: flex; flex-direction: column;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.6s, transform 0.6s;
+  transform: translateX(-16px);
+}
+#story-panel.visible { opacity: 1; pointer-events: all; transform: translateX(0); }
+
+.sp-header { padding: 22px 24px 16px; border-bottom: 1px solid rgba(255,204,0,0.12); flex-shrink: 0; }
+.sp-phase {
+  font-size: 0.68rem; text-transform: uppercase; letter-spacing: 2.5px;
+  color: rgba(255,204,0,0.75); margin-bottom: 7px;
+}
+.sp-title { font-size: 1.25rem; font-weight: 700; color: #fff; line-height: 1.3; }
+
+.sp-body { flex: 1; overflow-y: auto; padding: 18px 24px; scroll-behavior: smooth; }
+.sp-body::-webkit-scrollbar { width: 4px; }
+.sp-body::-webkit-scrollbar-track { background: transparent; }
+.sp-body::-webkit-scrollbar-thumb { background: rgba(255,204,0,0.3); border-radius: 2px; }
+.sp-desc { font-size: 0.88rem; line-height: 1.85; color: rgba(255,255,255,0.83); margin-bottom: 18px; }
+.sp-callout {
+  background: rgba(255,204,0,0.07); border-left: 3px solid #FFCC00;
+  border-radius: 0 8px 8px 0; padding: 13px 15px;
+  font-size: 0.82rem; line-height: 1.7; color: rgba(255,255,255,0.75);
+}
+.sp-callout strong { color: #FFCC00; }
+
+.sp-footer {
+  padding: 16px 24px; border-top: 1px solid rgba(255,204,0,0.12);
+  display: flex; gap: 10px; align-items: center; flex-shrink: 0;
+}
+.btn-nav {
+  flex: 1; padding: 11px 8px; border-radius: 8px; font-size: 0.88rem;
+  font-weight: 600; cursor: pointer; transition: all 0.2s;
+  border: 1px solid rgba(255,204,0,0.3); background: rgba(255,204,0,0.08); color: #FFCC00;
+}
+.btn-nav:hover:not(:disabled) { background: rgba(255,204,0,0.18); border-color: #FFCC00; }
+.btn-nav:disabled { opacity: 0.28; cursor: not-allowed; }
+.btn-nav.next { background: #FFCC00; color: #003399; border-color: #FFCC00; flex: 1.6; }
+.btn-nav.next:hover:not(:disabled) { background: #FFD633; }
+
+/* ── Timeline (bottom) ── */
+#timeline {
+  position: fixed; bottom: 0; left: 370px; right: 0; height: 62px; z-index: 50;
+  background: rgba(0,8,30,0.93); border-top: 1px solid rgba(255,204,0,0.14);
+  backdrop-filter: blur(20px);
+  display: flex; align-items: center; padding: 0 20px;
+  opacity: 0; pointer-events: none; transition: opacity 0.6s;
+}
+#timeline.visible { opacity: 1; pointer-events: all; }
+.tl-step {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  cursor: pointer; padding: 6px 2px; transition: opacity 0.2s;
+}
+.tl-step:hover { opacity: 0.85; }
+.tl-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: rgba(255,255,255,0.18); margin-bottom: 5px;
+  transition: all 0.35s;
+}
+.tl-step.done .tl-dot { background: rgba(255,204,0,0.45); }
+.tl-step.active .tl-dot {
+  background: #FFCC00; width: 12px; height: 12px;
+  box-shadow: 0 0 10px rgba(255,204,0,0.7);
+}
+.tl-label {
+  font-size: 0.6rem; text-align: center; color: rgba(255,255,255,0.32);
+  max-width: 52px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tl-step.active .tl-label { color: #FFCC00; }
+.tl-step.done .tl-label { color: rgba(255,204,0,0.55); }
+
+/* ── Institution Info Panel (right) ── */
+#info-panel {
+  position: fixed; top: 0; right: -400px; width: 370px;
+  bottom: 62px; z-index: 60;
+  background: linear-gradient(180deg, rgba(0,15,50,0.98) 0%, rgba(0,8,30,0.98) 100%);
+  border-left: 1px solid rgba(255,204,0,0.18);
+  backdrop-filter: blur(20px);
+  transition: right 0.4s cubic-bezier(0.25,0.46,0.45,0.94);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#info-panel.open { right: 0; }
+#ip-header { padding: 22px 22px 16px; border-bottom: 1px solid rgba(255,204,0,0.12); flex-shrink: 0; position: relative; }
+#ip-header .ip-tag {
+  font-size: 0.68rem; text-transform: uppercase; letter-spacing: 2px;
+  margin-bottom: 6px; font-weight: 700;
+}
+#ip-header h2 { font-size: 1.15rem; font-weight: 800; color: #fff; margin-bottom: 4px; }
+#ip-header .ip-role { font-size: 0.8rem; color: rgba(255,255,255,0.6); line-height: 1.4; }
+#ip-close {
+  position: absolute; top: 16px; right: 16px;
+  background: rgba(255,255,255,0.1); border: none; color: rgba(255,255,255,0.7);
+  width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 1rem;
+  display: flex; align-items: center; justify-content: center; transition: background 0.2s;
+}
+#ip-close:hover { background: rgba(255,255,255,0.22); }
+#ip-body { flex: 1; overflow-y: auto; padding: 18px 22px; }
+#ip-body::-webkit-scrollbar { width: 4px; }
+#ip-body::-webkit-scrollbar-thumb { background: rgba(255,204,0,0.3); border-radius: 2px; }
+.ip-section-title {
+  font-size: 0.65rem; text-transform: uppercase; letter-spacing: 2px;
+  color: rgba(255,255,255,0.38); margin: 16px 0 8px; padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.ip-desc { font-size: 0.85rem; line-height: 1.8; color: rgba(255,255,255,0.78); margin-bottom: 14px; }
+.ip-callout {
+  background: rgba(255,204,0,0.07); border-left: 3px solid #FFCC00;
+  border-radius: 0 8px 8px 0; padding: 12px 14px; margin-bottom: 14px;
+  font-size: 0.82rem; line-height: 1.7; color: rgba(255,255,255,0.72);
+}
+.ip-fact {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.06);
+  font-size: 0.82rem; color: rgba(255,255,255,0.68); line-height: 1.4;
+}
+.ip-fact::before { content: '▸'; color: #FFCC00; flex-shrink: 0; margin-top: 1px; }
+
+/* ── Tooltip ── */
+#tooltip {
+  position: fixed; background: rgba(0,15,55,0.95);
+  border: 1px solid rgba(255,204,0,0.4); color: #fff;
+  padding: 7px 13px; border-radius: 7px; font-size: 0.8rem;
+  pointer-events: none; z-index: 70; opacity: 0;
+  transition: opacity 0.18s; white-space: nowrap;
+}
+
+/* ── 3D Labels ── */
+.building-label {
+  background: rgba(0,15,55,0.82); border: 1px solid rgba(255,204,0,0.35);
+  color: #fff; padding: 4px 10px; border-radius: 5px;
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 0.5px;
+  pointer-events: none; white-space: nowrap;
+}
+
+/* ── Step counter badge ── */
+#step-counter {
+  position: fixed; top: 16px; right: 16px; z-index: 55;
+  background: rgba(0,10,35,0.85); border: 1px solid rgba(255,204,0,0.25);
+  border-radius: 20px; padding: 7px 16px;
+  font-size: 0.78rem; color: rgba(255,255,255,0.6);
+  backdrop-filter: blur(12px);
+  opacity: 0; transition: opacity 0.5s;
+}
+#step-counter.visible { opacity: 1; }
+#step-counter span { color: #FFCC00; font-weight: 700; }
+
+/* ── Controls hint ── */
+#controls-hint {
+  position: fixed; bottom: 78px; right: 16px; z-index: 40;
+  background: rgba(0,10,35,0.78); border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 8px; padding: 10px 14px; font-size: 0.72rem;
+  color: rgba(255,255,255,0.45); line-height: 1.9;
+  opacity: 0; transition: opacity 0.5s;
+}
+#controls-hint.visible { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- Welcome -->
+<div id="welcome">
+  <div id="welcome-card">
+    <div class="eu-emblem">★ ★ ★ ★ ★</div>
+    <h1>The EU Policy Journey</h1>
+    <h2>From Idea to European Law</h2>
+    <p>How does a policy idea become binding law across 27 countries and 450 million people? This interactive journey takes you through the EU legislative process — from the Commission's drafting rooms to the trilogue table where Parliament, Council, and Commission forge a compromise.</p>
+    <button id="welcome-btn">Begin the Journey</button>
+  </div>
+</div>
+
+<!-- Story Panel -->
+<div id="story-panel">
+  <div class="sp-header">
+    <div class="sp-phase" id="sp-phase">Introduction</div>
+    <div class="sp-title" id="sp-title">The EU Legislative Journey</div>
+  </div>
+  <div class="sp-body">
+    <p class="sp-desc" id="sp-desc"></p>
+    <div class="sp-callout" id="sp-callout"></div>
+  </div>
+  <div class="sp-footer">
+    <button class="btn-nav prev" id="btn-prev">← Back</button>
+    <button class="btn-nav next" id="btn-next">Next →</button>
+  </div>
+</div>
+
+<!-- Timeline -->
+<div id="timeline"></div>
+
+<!-- Institution Info Panel -->
+<div id="info-panel">
+  <div id="ip-header">
+    <div class="ip-tag" id="ip-tag">Institution</div>
+    <h2 id="ip-name"></h2>
+    <div class="ip-role" id="ip-role"></div>
+    <button id="ip-close">✕</button>
+  </div>
+  <div id="ip-body"></div>
+</div>
+
+<!-- Step counter -->
+<div id="step-counter">Step <span id="step-num">1</span> of <span id="step-total">11</span></div>
+
+<!-- Tooltip -->
+<div id="tooltip" id="tooltip"></div>
+
+<!-- Controls hint -->
+<div id="controls-hint">
+  🖱 Drag to rotate &nbsp;·&nbsp; Scroll to zoom<br>
+  Click building for details
+</div>
+
+<canvas id="canvas"></canvas>
+<div id="label-renderer"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+// ═══════════════════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════════════════
+
+const INSTITUTIONS = {
+  commission: {
+    id: 'commission', name: 'European Commission', short: 'Commission',
+    color: 0x1565C0, colorHex: '#1565C0', labelColor: '#4FC3F7',
+    pos: { x: 0, z: -95 },
+    role: 'Proposes legislation · Guardian of the Treaties',
+    desc: 'The European Commission is the EU\'s politically independent executive arm. It alone has the right to propose new EU legislation. It also implements EU decisions, upholds EU treaties, and manages day-to-day EU business. Its 27 Commissioners — one per member state — form the College of Commissioners and meet weekly.',
+    trilogue: 'In trilogue, the Commission acts as honest broker and technical expert. It can propose compromise texts and — crucially — can withdraw its proposal entirely if negotiations stray too far from the original intent.',
+    facts: [
+      '27 Commissioners, one per member state, politically independent',
+      'About 32,000 staff across Directorates-General (DGs)',
+      'Headquartered in the Berlaymont building, Brussels',
+      'Sole "right of initiative": only it can formally propose EU law',
+      'President elected by Parliament after European Council nomination'
+    ]
+  },
+  parliament: {
+    id: 'parliament', name: 'European Parliament', short: 'Parliament',
+    color: 0x00838F, colorHex: '#00838F', labelColor: '#80DEEA',
+    pos: { x: -88, z: 65 },
+    role: 'Directly elected legislature · Voice of EU citizens',
+    desc: 'The European Parliament is the only directly elected EU institution — 720 MEPs chosen by citizens every five years. Parliament debates and passes EU laws jointly with the Council, scrutinises the Commission, approves the EU budget, and can censure the Commission with a two-thirds majority.',
+    trilogue: 'Parliament\'s trilogue team is led by the Rapporteur — the lead MEP assigned to the file — backed by shadow rapporteurs from all political groups and committee coordinators. They carry a mandate approved by the committee.',
+    facts: [
+      '720 Members of European Parliament (MEPs), elected every 5 years',
+      'Organised into ~7 political groups, not national delegations',
+      'Plenary sessions in Strasbourg; committees meet in Brussels',
+      'Can approve, amend, or reject the EU budget',
+      'Committees are the engine room: 20+ specialised committees'
+    ]
+  },
+  council: {
+    id: 'council', name: 'Council of the EU', short: 'Council',
+    color: 0x283593, colorHex: '#283593', labelColor: '#9FA8DA',
+    pos: { x: 88, z: 65 },
+    role: 'Represents member state governments · Co-legislator',
+    desc: 'The Council of the EU (also called the Council of Ministers) brings together ministers from all 27 member states. Configuration changes by topic — ECOFIN for finance, Agri Council for agriculture, etc. It shares legislative power equally with Parliament and coordinates member state policies.',
+    trilogue: 'The Council\'s trilogue team is led by the rotating Presidency country (changing every 6 months) and supported by COREPER — the Committee of Permanent Representatives (ambassadors). COREPER pre-agrees most positions before ministers meet.',
+    facts: [
+      'One minister per member state (configuration varies by topic)',
+      '6-month rotating Presidency: different country chairs each semester',
+      'COREPER I & II: ambassadors who pre-negotiate most decisions',
+      'Qualified Majority Voting (QMV): 55% states + 65% of EU population',
+      'Some areas (tax, foreign policy) still require unanimity'
+    ]
+  }
+};
+
+const JOURNEY = [
+  {
+    step: 0, phase: 'Introduction', title: 'The EU Legislative Journey',
+    camera: 'overview', active: null, animate: null,
+    desc: 'How does a policy idea become binding law across 27 countries? The journey involves three institutions — the European Commission, the European Parliament, and the Council of the EU — working together through a structured process. At the heart of it all is the "trilogue": informal three-way negotiations that produce most of Europe\'s laws.',
+    callout: '<strong>The Ordinary Legislative Procedure (OLP)</strong> is used for most EU legislation. Both Parliament and the Council must agree on an identical text. Neither can adopt law alone.'
+  },
+  {
+    step: 1, phase: 'Commission Initiative', title: 'The Commission Proposes',
+    camera: 'commission', active: 'commission', animate: 'commission_glow',
+    desc: 'Only the European Commission can formally propose EU legislation — this is its "right of initiative." Commission officials in specialised Directorates-General (DGs) spend months or years drafting proposals: running public consultations, stakeholder hearings, and detailed impact assessments before a text is ready.',
+    callout: '<strong>Why only the Commission?</strong> Having a single politically independent body propose legislation ensures proposals are technically sound and EU-wide in scope — not driven by the national interests of any one government.'
+  },
+  {
+    step: 2, phase: 'Proposal Launched', title: 'Sent to Parliament & Council',
+    camera: 'overview', active: 'commission', animate: 'proposal_sent',
+    desc: 'The College of 27 Commissioners formally adopts the proposal. It is simultaneously transmitted to the European Parliament and the Council of the EU, launching the official legislative procedure. Both institutions can now work on it in parallel.',
+    callout: '<strong>National parliaments</strong> also receive the proposal. They have 8 weeks to raise a "yellow card" if they believe the EU is overstepping — acting where member states should act instead (the subsidiarity principle).'
+  },
+  {
+    step: 3, phase: 'Parliament — First Reading', title: 'Parliamentary Committees at Work',
+    camera: 'parliament', active: 'parliament', animate: 'parliament_glow',
+    desc: 'In Parliament, the proposal goes to the relevant committee (e.g. ECON for financial law, ENVI for environment). A Rapporteur — the lead MEP — drafts a report with proposed amendments. All political groups submit counter-amendments. After the committee votes, the text goes to the full plenary of 720 MEPs.',
+    callout: '<strong>The Rapporteur</strong> role is highly sought after: it gives one MEP enormous influence over the final law. Rapporteurships are allocated by political group size and ideological affinity with the topic.'
+  },
+  {
+    step: 4, phase: 'Council — First Reading', title: 'Council Working Parties Deliberate',
+    camera: 'council', active: 'council', animate: 'council_glow',
+    desc: 'In parallel, the Council works through its hierarchy: Working Parties (technical experts from member state ministries) → COREPER (ambassadors of all 27 states) → Ministers. The rotating Presidency country coordinates, finding bridges between the 27 national positions.',
+    callout: '<strong>COREPER</strong> (the Committee of Permanent Representatives) is the engine room. These ambassadors pre-negotiate most decisions before ministers even meet. Agreed items become "A points" — rubber-stamped without debate at ministerial level.'
+  },
+  {
+    step: 5, phase: 'First Readings', title: 'Positions Adopted',
+    camera: 'overview', active: null, animate: 'both_glow',
+    desc: 'Parliament adopts its First Reading Position in plenary. The Council adopts its own position. If both texts are identical, the law is immediately adopted. This almost never happens in practice — the texts differ too much, and the real deal-making happens elsewhere.',
+    callout: '<strong>Since the 1990s</strong>, roughly 90% of EU laws are settled through informal trilogue negotiations before the formal readings conclude. The formal votes then ratify what was already agreed behind closed doors.'
+  },
+  {
+    step: 6, phase: 'Trilogue', title: 'Trilogue Negotiations Begin',
+    camera: 'trilogue', active: 'trilogue', animate: 'trilogue_start',
+    desc: 'Representatives of Parliament and the Council — plus the Commission as broker — meet informally at a single table. These "trilogues" are where the real negotiation happens. Parliament\'s Rapporteur faces the Council Presidency, with Commission officials providing technical support and compromise language.',
+    callout: '<strong>Trilogues are technically unofficial</strong> — they produce no binding legal acts themselves. Yet they determine the content of most EU laws. Critics call them opaque; defenders say they make EU lawmaking faster and more pragmatic.'
+  },
+  {
+    step: 7, phase: 'Trilogue', title: 'At the Negotiating Table',
+    camera: 'trilogue_close', active: 'trilogue', animate: 'trilogue_negotiate',
+    desc: 'Three teams face each other across the table. Parliament pushes for stronger rules; the Council tries to limit impact on national law; the Commission defends its original proposal. Package deals are common — conceding on one article to win on another. Rounds can stretch over months or years.',
+    callout: '<strong>The Commission\'s veto:</strong> at any point, the Commission can withdraw its proposal if negotiations move in a direction it fundamentally opposes. This rarely used power is a powerful backstop that keeps talks from straying too far.'
+  },
+  {
+    step: 8, phase: 'Political Agreement', title: 'A Deal Is Struck',
+    camera: 'trilogue', active: 'trilogue', animate: 'agreement',
+    desc: 'The three delegations reach a "political agreement" — an informal deal on the compromise text. This is announced with a press release from the Presidency and Rapporteur. But it is not yet law: the text must still be formally endorsed by both institutions through their normal procedures.',
+    callout: '<strong>Agreement isn\'t always the end:</strong> the compromise must be confirmed by Parliament\'s committee and plenary, and by COREPER and the Council. In rare cases these confirmations fail and negotiations reopen — causing political embarrassment.'
+  },
+  {
+    step: 9, phase: 'Formal Adoption', title: 'Parliament and Council Vote',
+    camera: 'overview', active: null, animate: 'formal_adoption',
+    desc: 'Parliament votes in plenary (simple majority for most laws). The Council votes — usually by Qualified Majority Voting: 55% of member states representing 65% of the EU\'s population must approve. With the trilogue deal done, these votes are usually formalities, though controversial laws sometimes face rebellions.',
+    callout: '<strong>QMV (Qualified Majority Voting)</strong> was a landmark reform: it stopped single states from blocking all legislation. But sensitive areas — taxation, foreign policy, EU budget rules, treaty changes — still require unanimous agreement by all 27 member states.'
+  },
+  {
+    step: 10, phase: 'Into Force', title: 'Published in the Official Journal',
+    camera: 'celebrate', active: null, animate: 'celebrate',
+    desc: 'The law is signed by the Presidents of Parliament and the Council, then published in the Official Journal of the European Union. Regulations apply directly in all 27 member states from day one. Directives give member states a deadline — typically 2 years — to write the rules into national law.',
+    callout: '<strong>The journey takes time:</strong> from Commission proposal to final law typically 1–3 years; complex legislation can take a decade. The EU has passed over 100,000 legal acts since 1958. Every step you\'ve just seen is designed to ensure democratic legitimacy across 450 million people.'
+  }
+];
+
+
+// ═══════════════════════════════════════════════════════════
+// SCENE SETUP
+// ═══════════════════════════════════════════════════════════
+
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('canvas'), antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.setSize(window.innerWidth, window.innerHeight);
+labelRenderer.domElement.id = 'label-renderer';
+document.getElementById('label-renderer').replaceWith(labelRenderer.domElement);
+labelRenderer.domElement.id = 'label-renderer';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x060e24);
+scene.fog = new THREE.FogExp2(0x060e24, 0.0018);
+
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.5, 1200);
+camera.position.set(0, 160, 210);
+camera.lookAt(0, 0, 10);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0, 10);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.minDistance = 40;
+controls.maxDistance = 420;
+controls.maxPolarAngle = Math.PI / 2.1;
+controls.update();
+
+// Lights
+const ambientLight = new THREE.AmbientLight(0x1a2a50, 1.2);
+scene.add(ambientLight);
+
+const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.8);
+sunLight.position.set(80, 180, 60);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 10;
+sunLight.shadow.camera.far = 600;
+sunLight.shadow.camera.left = -220;
+sunLight.shadow.camera.right = 220;
+sunLight.shadow.camera.top = 220;
+sunLight.shadow.camera.bottom = -220;
+scene.add(sunLight);
+
+const fillLight = new THREE.DirectionalLight(0x3a4a80, 0.5);
+fillLight.position.set(-60, 80, -80);
+scene.add(fillLight);
+
+// Institution spotlights (activated per step)
+const instSpots = {};
+['commission', 'parliament', 'council'].forEach(id => {
+  const inst = INSTITUTIONS[id];
+  const spot = new THREE.SpotLight(new THREE.Color(inst.colorHex), 0, 200, Math.PI / 5, 0.5, 1.5);
+  spot.position.set(inst.pos.x, 120, inst.pos.z);
+  spot.target.position.set(inst.pos.x, 0, inst.pos.z);
+  spot.castShadow = false;
+  scene.add(spot);
+  scene.add(spot.target);
+  instSpots[id] = spot;
+});
+
+// Trilogue center light
+const trilogueLight = new THREE.PointLight(0xFFCC00, 0, 80, 1.2);
+trilogueLight.position.set(0, 18, 10);
+scene.add(trilogueLight);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  labelRenderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+
+// ═══════════════════════════════════════════════════════════
+// ENVIRONMENT
+// ═══════════════════════════════════════════════════════════
+
+function buildEnvironment() {
+  // Ground plane
+  const groundGeo = new THREE.PlaneGeometry(800, 800);
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x080f28, roughness: 0.95, metalness: 0.0 });
+  const ground = new THREE.Mesh(groundGeo, groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // EU-blue plaza in the center
+  const plazaGeo = new THREE.CylinderGeometry(22, 22, 0.3, 64);
+  const plazaMat = new THREE.MeshStandardMaterial({ color: 0x0d1e50, roughness: 0.7 });
+  const plaza = new THREE.Mesh(plazaGeo, plazaMat);
+  plaza.position.set(0, 0.15, 10);
+  plaza.receiveShadow = true;
+  scene.add(plaza);
+
+  // District pads under each institution
+  Object.values(INSTITUTIONS).forEach(inst => {
+    const padGeo = new THREE.CylinderGeometry(26, 26, 0.25, 64);
+    const padMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(inst.colorHex).multiplyScalar(0.4),
+      roughness: 0.8, transparent: true, opacity: 0.75
+    });
+    const pad = new THREE.Mesh(padGeo, padMat);
+    pad.position.set(inst.pos.x, 0.12, inst.pos.z);
+    pad.receiveShadow = true;
+    scene.add(pad);
+  });
+
+  // Connecting paths between the three institutions and trilogue center
+  const pathPoints = [
+    [INSTITUTIONS.commission.pos, { x: 0, z: 10 }],
+    [INSTITUTIONS.parliament.pos, { x: 0, z: 10 }],
+    [INSTITUTIONS.council.pos, { x: 0, z: 10 }],
+    [INSTITUTIONS.commission.pos, INSTITUTIONS.parliament.pos],
+    [INSTITUTIONS.commission.pos, INSTITUTIONS.council.pos],
+  ];
+  pathPoints.forEach(([a, b]) => {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(a.x, 0.4, a.z),
+      new THREE.Vector3((a.x + b.x) / 2, 0.4, (a.z + b.z) / 2),
+      new THREE.Vector3(b.x, 0.4, b.z)
+    ]);
+    const pts = curve.getPoints(40);
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = new THREE.LineBasicMaterial({ color: 0x1a2d6e, transparent: true, opacity: 0.6 });
+    scene.add(new THREE.Line(geo, mat));
+  });
+
+  // Background star field (EU motif — many small points)
+  const starCount = 1800;
+  const starPositions = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
+    const r = 350 + Math.random() * 200;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.random() * Math.PI;
+    starPositions[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
+    starPositions[i * 3 + 1] = Math.abs(r * Math.cos(phi)) * 0.6 + 20;
+    starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+  const starMat = new THREE.PointsMaterial({ color: 0xaac0ff, size: 1.2, sizeAttenuation: true, transparent: true, opacity: 0.55 });
+  scene.add(new THREE.Points(starGeo, starMat));
+}
+
+
+// ═══════════════════════════════════════════════════════════
+// BUILDINGS
+// ═══════════════════════════════════════════════════════════
+
+const buildingMeshes = {};   // id → { group, body[], emissiveMats[] }
+const clickables = [];
+
+function makeWindowGrid(width, height, depth, color, rows, cols) {
+  const group = new THREE.Group();
+  const winW = (width * 0.75) / cols;
+  const winH = (height * 0.65) / rows;
+  const winMat = new THREE.MeshStandardMaterial({ color: 0xAAD4F5, emissive: 0x224466, emissiveIntensity: 0.4, roughness: 0.2, metalness: 0.8 });
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = -((cols - 1) / 2) * (width * 0.75 / cols) + c * (width * 0.75 / cols);
+      const y = (r + 0.5) * (height * 0.65 / rows) - height * 0.3;
+      const win = new THREE.Mesh(new THREE.BoxGeometry(winW * 0.7, winH * 0.72, depth * 0.05), winMat);
+      win.position.set(x, y, depth / 2 + 0.05);
+      group.add(win);
+    }
+  }
+  return group;
+}
+
+function addLabel(group, text, yOffset) {
+  const div = document.createElement('div');
+  div.className = 'building-label';
+  div.textContent = text;
+  const obj = new CSS2DObject(div);
+  obj.position.set(0, yOffset, 0);
+  group.add(obj);
+}
+
+// ── European Commission (Berlaymont-inspired: cross/star shape) ──
+function buildCommission() {
+  const inst = INSTITUTIONS.commission;
+  const group = new THREE.Group();
+  group.position.set(inst.pos.x, 0, inst.pos.z);
+  const emissiveMats = [];
+
+  const mat = new THREE.MeshStandardMaterial({ color: 0x1a4a8a, roughness: 0.35, metalness: 0.45, emissive: 0x0a1d40, emissiveIntensity: 0.0 });
+  emissiveMats.push(mat);
+
+  // Base steps
+  const base = new THREE.Mesh(new THREE.BoxGeometry(34, 2, 34), new THREE.MeshStandardMaterial({ color: 0x102060, roughness: 0.6 }));
+  base.position.y = 1; base.castShadow = true; group.add(base);
+
+  // Central tower (tall)
+  const tower = new THREE.Mesh(new THREE.BoxGeometry(16, 46, 16), mat);
+  tower.position.y = 24; tower.castShadow = true; tower.receiveShadow = true;
+  group.add(tower);
+
+  // Four wings (Berlaymont star)
+  [0, 90, 180, 270].forEach(deg => {
+    const rad = deg * Math.PI / 180;
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(28, 36, 10), mat);
+    wing.position.set(Math.sin(rad) * 10, 19, Math.cos(rad) * 10);
+    wing.rotation.y = -rad;
+    wing.castShadow = true; wing.receiveShadow = true;
+    group.add(wing);
+    // Windows on wing face
+    const wins = makeWindowGrid(28, 36, 10, 0xAAD4F5, 6, 3);
+    wins.position.copy(wing.position);
+    wins.rotation.copy(wing.rotation);
+    group.add(wins);
+  });
+
+  // Roof cap
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(18, 2, 18), new THREE.MeshStandardMaterial({ color: 0x0d1840, roughness: 0.4 }));
+  roof.position.y = 48; group.add(roof);
+
+  // Flagpole
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 14, 8), new THREE.MeshStandardMaterial({ color: 0xCCCCCC, metalness: 0.9 }));
+  pole.position.y = 56; group.add(pole);
+  // EU flag (blue rectangle + yellow stars suggestion)
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(6, 4), new THREE.MeshStandardMaterial({ color: 0x003399, emissive: 0x001155, emissiveIntensity: 0.5, side: THREE.DoubleSide }));
+  flag.position.set(3, 61, 0); group.add(flag);
+
+  addLabel(group, 'European Commission', 68);
+
+  // Click proxy
+  const proxy = new THREE.Mesh(new THREE.BoxGeometry(44, 50, 44), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+  proxy.position.y = 24;
+  proxy.userData = { type: 'institution', id: 'commission' };
+  group.add(proxy);
+  clickables.push(proxy);
+
+  scene.add(group);
+  buildingMeshes.commission = { group, emissiveMats };
+}
+
+// ── European Parliament (Weiss/Spinelli-inspired: wide arc building) ──
+function buildParliament() {
+  const inst = INSTITUTIONS.parliament;
+  const group = new THREE.Group();
+  group.position.set(inst.pos.x, 0, inst.pos.z);
+  const emissiveMats = [];
+
+  const mat = new THREE.MeshStandardMaterial({ color: 0x0a5c6e, roughness: 0.3, metalness: 0.5, emissive: 0x021820, emissiveIntensity: 0.0 });
+  emissiveMats.push(mat);
+
+  // Base platform
+  const base = new THREE.Mesh(new THREE.BoxGeometry(52, 2, 28), new THREE.MeshStandardMaterial({ color: 0x071d26, roughness: 0.7 }));
+  base.position.y = 1; base.castShadow = true; group.add(base);
+
+  // Main rectangular body
+  const body = new THREE.Mesh(new THREE.BoxGeometry(48, 28, 22), mat);
+  body.position.y = 15; body.castShadow = true; body.receiveShadow = true;
+  group.add(body);
+  group.add((() => { const w = makeWindowGrid(48, 28, 22, 0xAAD4F5, 5, 7); w.position.y = 15; return w; })());
+
+  // Curved hemicycle tower (taller central section)
+  const hemGeo = new THREE.CylinderGeometry(13, 13, 32, 24, 1, true, -Math.PI * 0.5, Math.PI);
+  const hem = new THREE.Mesh(hemGeo, mat);
+  hem.position.set(0, 16, -5); hem.castShadow = true;
+  group.add(hem);
+
+  // Glass dome on top
+  const domeGeo = new THREE.SphereGeometry(10, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+  const domeMat = new THREE.MeshStandardMaterial({ color: 0x4FC3F7, transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0.8, side: THREE.DoubleSide });
+  const dome = new THREE.Mesh(domeGeo, domeMat);
+  dome.position.y = 32; group.add(dome);
+
+  // Flagpole
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 12, 8), new THREE.MeshStandardMaterial({ color: 0xCCCCCC, metalness: 0.9 }));
+  pole.position.set(-18, 38, 0); group.add(pole);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 3.5), new THREE.MeshStandardMaterial({ color: 0x003399, emissive: 0x001155, emissiveIntensity: 0.5, side: THREE.DoubleSide }));
+  flag.position.set(-15, 42, 0); group.add(flag);
+
+  addLabel(group, 'European Parliament', 52);
+
+  const proxy = new THREE.Mesh(new THREE.BoxGeometry(52, 38, 30), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+  proxy.position.y = 18;
+  proxy.userData = { type: 'institution', id: 'parliament' };
+  group.add(proxy);
+  clickables.push(proxy);
+
+  scene.add(group);
+  buildingMeshes.parliament = { group, emissiveMats };
+}
+
+// ── Council of the EU (Europa building-inspired: lantern shape) ──
+function buildCouncil() {
+  const inst = INSTITUTIONS.council;
+  const group = new THREE.Group();
+  group.position.set(inst.pos.x, 0, inst.pos.z);
+  const emissiveMats = [];
+
+  const mat = new THREE.MeshStandardMaterial({ color: 0x1a2a78, roughness: 0.35, metalness: 0.4, emissive: 0x080e2e, emissiveIntensity: 0.0 });
+  emissiveMats.push(mat);
+
+  // Base
+  const base = new THREE.Mesh(new THREE.BoxGeometry(38, 2, 38), new THREE.MeshStandardMaterial({ color: 0x0d1440, roughness: 0.7 }));
+  base.position.y = 1; base.castShadow = true; group.add(base);
+
+  // Lower podium
+  const podium = new THREE.Mesh(new THREE.BoxGeometry(34, 8, 34), mat);
+  podium.position.y = 5; podium.castShadow = true; group.add(podium);
+
+  // Main tower
+  const tower = new THREE.Mesh(new THREE.BoxGeometry(28, 34, 28), mat);
+  tower.position.y = 22; tower.castShadow = true; tower.receiveShadow = true;
+  group.add(tower);
+  group.add((() => { const w = makeWindowGrid(28, 34, 28, 0xAAD4F5, 6, 4); w.position.y = 22; return w; })());
+
+  // Distinctive inner "lantern/egg" (Europa building signature)
+  const eggGeo = new THREE.SphereGeometry(9, 20, 14);
+  eggGeo.scale(1, 1.3, 1);
+  const eggMat = new THREE.MeshStandardMaterial({ color: 0xF57C00, transparent: true, opacity: 0.55, roughness: 0.15, metalness: 0.7, emissive: 0x3a1a00, emissiveIntensity: 0.0 });
+  emissiveMats.push(eggMat);
+  const egg = new THREE.Mesh(eggGeo, eggMat);
+  egg.position.y = 22; group.add(egg);
+
+  // Outer lattice cage (Europa's distinctive wooden frame)
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+    const bar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.4, 0.4, 30, 6),
+      new THREE.MeshStandardMaterial({ color: 0x8B4513, roughness: 0.8 })
+    );
+    bar.position.set(Math.cos(angle) * 11, 22, Math.sin(angle) * 11);
+    group.add(bar);
+  }
+
+  // Roof
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(30, 3, 30), new THREE.MeshStandardMaterial({ color: 0x0d1440, roughness: 0.5 }));
+  roof.position.y = 41; group.add(roof);
+
+  // Flagpole
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 12, 8), new THREE.MeshStandardMaterial({ color: 0xCCCCCC, metalness: 0.9 }));
+  pole.position.set(12, 48, 0); group.add(pole);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 3.5), new THREE.MeshStandardMaterial({ color: 0x003399, emissive: 0x001155, emissiveIntensity: 0.5, side: THREE.DoubleSide }));
+  flag.position.set(15, 52, 0); group.add(flag);
+
+  addLabel(group, 'Council of the EU', 60);
+
+  const proxy = new THREE.Mesh(new THREE.BoxGeometry(40, 46, 40), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+  proxy.position.y = 22;
+  proxy.userData = { type: 'institution', id: 'council' };
+  group.add(proxy);
+  clickables.push(proxy);
+
+  scene.add(group);
+  buildingMeshes.council = { group, emissiveMats };
+}
+
+// ── Trilogue Center ──
+function buildTrilogueCenter() {
+  const group = new THREE.Group();
+  group.position.set(0, 0, 10);
+
+  // Round table top
+  const tableMat = new THREE.MeshStandardMaterial({ color: 0x1a2f6e, roughness: 0.4, metalness: 0.3, emissive: 0x0a1530, emissiveIntensity: 0.0 });
+  const tableTop = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 1.2, 48), tableMat);
+  tableTop.position.y = 5; tableTop.castShadow = true;
+  group.add(tableTop);
+
+  // Table leg
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.5, 4.8, 16), tableMat);
+  leg.position.y = 2.4; group.add(leg);
+
+  // Three seats — one per institution
+  const seatColors = [0x1565C0, 0x00838F, 0x283593];
+  const seatAngles = [Math.PI, Math.PI / 3, Math.PI * 5 / 3]; // Commission top, Parl BL, Council BR
+  seatAngles.forEach((angle, i) => {
+    const seatMat = new THREE.MeshStandardMaterial({ color: seatColors[i], roughness: 0.5, emissive: new THREE.Color(seatColors[i]).multiplyScalar(0.3), emissiveIntensity: 0.0 });
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(5, 1, 4), seatMat);
+    seat.position.set(Math.cos(angle) * 18, 4, Math.sin(angle) * 18);
+    group.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(5, 6, 0.6), seatMat);
+    back.position.set(Math.cos(angle) * 20, 8, Math.sin(angle) * 20);
+    group.add(back);
+    // Small name plate
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.6, 0.5), new THREE.MeshStandardMaterial({ color: 0xFFCC00, emissive: 0x664400, emissiveIntensity: 0.3 }));
+    plate.position.set(Math.cos(angle) * 16, 5.8, Math.sin(angle) * 16);
+    group.add(plate);
+  });
+
+  // Central glow orb (the "compromise text")
+  const orbGeo = new THREE.SphereGeometry(2.2, 24, 16);
+  const orbMat = new THREE.MeshStandardMaterial({ color: 0xFFCC00, emissive: 0xFFAA00, emissiveIntensity: 0.0, roughness: 0.2, metalness: 0.5 });
+  const orb = new THREE.Mesh(orbGeo, orbMat);
+  orb.position.y = 8.5; group.add(orb);
+  buildingMeshes.trilogueOrb = orb;
+  buildingMeshes.trilogueOrbMat = orbMat;
+
+  addLabel(group, 'Trilogue', 26);
+
+  scene.add(group);
+  buildingMeshes.trilogue = { group, emissiveMats: [tableMat] };
+}
+
+
+// ═══════════════════════════════════════════════════════════
+// PROPOSAL OBJECT (the traveling policy document)
+// ═══════════════════════════════════════════════════════════
+
+const proposalMat = new THREE.MeshStandardMaterial({ color: 0xFFCC00, emissive: 0xFFAA00, emissiveIntensity: 1.2, roughness: 0.2, metalness: 0.6 });
+const proposalGeo = new THREE.CylinderGeometry(2.5, 2.5, 5, 6); // hexagonal prism
+const proposalMesh = new THREE.Mesh(proposalGeo, proposalMat);
+proposalMesh.castShadow = true;
+proposalMesh.visible = false;
+scene.add(proposalMesh);
+
+// Glow halo around proposal
+const haloGeo = new THREE.SphereGeometry(4, 16, 12);
+const haloMat = new THREE.MeshBasicMaterial({ color: 0xFFCC00, transparent: true, opacity: 0.15, side: THREE.BackSide });
+const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+proposalMesh.add(haloMesh);
+
+// Proposal point light
+const proposalLight = new THREE.PointLight(0xFFCC00, 0, 60, 1.5);
+proposalMesh.add(proposalLight);
+
+// A second proposal copy for the "simultaneously sent" moment
+const proposalMesh2 = proposalMesh.clone();
+proposalMesh2.visible = false;
+scene.add(proposalMesh2);
+const proposalLight2 = new THREE.PointLight(0xFFCC00, 0, 60, 1.5);
+proposalMesh2.add(proposalLight2);
+
+// Path curves between institutions
+const PATHS = {
+  commToParl: new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 28, -95),
+    new THREE.Vector3(-44, 60, -15),
+    new THREE.Vector3(-88, 18, 65)
+  ]),
+  commToCouncil: new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 28, -95),
+    new THREE.Vector3(44, 60, -15),
+    new THREE.Vector3(88, 18, 65)
+  ]),
+  parlToTrilogue: new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-88, 18, 65),
+    new THREE.Vector3(-44, 28, 38),
+    new THREE.Vector3(0, 12, 10)
+  ]),
+  councilToTrilogue: new THREE.CatmullRomCurve3([
+    new THREE.Vector3(88, 18, 65),
+    new THREE.Vector3(44, 28, 38),
+    new THREE.Vector3(0, 12, 10)
+  ]),
+  commToTrilogue: new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 28, -95),
+    new THREE.Vector3(0, 40, -42),
+    new THREE.Vector3(0, 12, 10)
+  ]),
+  trilogueToBoth: new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 12, 10),
+    new THREE.Vector3(-44, 40, 38),
+    new THREE.Vector3(-88, 18, 65)
+  ]),
+};
+
+// Proposal animation state
+const propAnim = {
+  active: false, t: 0, speed: 0.008, path: null,
+  mesh: proposalMesh, onDone: null,
+  active2: false, t2: 0, path2: null, mesh2: proposalMesh2,
+};
+
+function animateProposalAlongPath(pathKey, meshIndex, speed, onDone) {
+  const path = PATHS[pathKey];
+  if (!path) return;
+  if (meshIndex === 0) {
+    propAnim.active = true; propAnim.t = 0; propAnim.path = path;
+    propAnim.speed = speed || 0.009; propAnim.onDone = onDone;
+    proposalMesh.visible = true; proposalLight.intensity = 1.5;
+  } else {
+    propAnim.active2 = true; propAnim.t2 = 0; propAnim.path2 = path;
+    propAnim.speed2 = speed || 0.009;
+    proposalMesh2.visible = true; proposalLight2.intensity = 1.5;
+  }
+}
+
+function updateProposalAnimation(delta) {
+  if (propAnim.active && propAnim.path) {
+    propAnim.t += propAnim.speed;
+    if (propAnim.t >= 1) {
+      propAnim.t = 1; propAnim.active = false;
+      if (propAnim.onDone) propAnim.onDone();
+    }
+    proposalMesh.position.copy(propAnim.path.getPoint(propAnim.t));
+    proposalMesh.rotation.y += 0.04;
+  }
+  if (propAnim.active2 && propAnim.path2) {
+    propAnim.t2 += (propAnim.speed2 || 0.009);
+    if (propAnim.t2 >= 1) { propAnim.t2 = 1; propAnim.active2 = false; }
+    proposalMesh2.position.copy(propAnim.path2.getPoint(propAnim.t2));
+    proposalMesh2.rotation.y -= 0.04;
+  }
+  // Idle bob
+  if (!propAnim.active && proposalMesh.visible) {
+    proposalMesh.position.y += Math.sin(Date.now() * 0.002) * 0.03;
+    proposalMesh.rotation.y += 0.015;
+  }
+  if (!propAnim.active2 && proposalMesh2.visible) {
+    proposalMesh2.rotation.y -= 0.015;
+  }
+}
+
+
+// ═══════════════════════════════════════════════════════════
+// CAMERA ANIMATION
+// ═══════════════════════════════════════════════════════════
+
+const CAM_PRESETS = {
+  overview:        { pos: new THREE.Vector3(0, 162, 210),   target: new THREE.Vector3(0, 0, 10) },
+  commission:      { pos: new THREE.Vector3(-55, 85, -55),  target: new THREE.Vector3(0, 24, -95) },
+  parliament:      { pos: new THREE.Vector3(-158, 72, 88),  target: new THREE.Vector3(-88, 16, 65) },
+  council:         { pos: new THREE.Vector3(158, 72, 88),   target: new THREE.Vector3(88, 16, 65) },
+  trilogue:        { pos: new THREE.Vector3(0, 68, 88),     target: new THREE.Vector3(0, 6, 10) },
+  trilogue_close:  { pos: new THREE.Vector3(22, 38, 56),    target: new THREE.Vector3(0, 5, 10) },
+  celebrate:       { pos: new THREE.Vector3(0, 200, 250),   target: new THREE.Vector3(0, 20, 10) },
+};
+
+const camAnim = { active: false, t: 0, speed: 0.025, fromPos: new THREE.Vector3(), fromTarget: new THREE.Vector3(), toPos: new THREE.Vector3(), toTarget: new THREE.Vector3() };
+
+function flyTo(presetName, speed) {
+  const preset = CAM_PRESETS[presetName];
+  if (!preset) return;
+  camAnim.fromPos.copy(camera.position);
+  camAnim.fromTarget.copy(controls.target);
+  camAnim.toPos.copy(preset.pos);
+  camAnim.toTarget.copy(preset.target);
+  camAnim.t = 0;
+  camAnim.active = true;
+  camAnim.speed = speed || 0.025;
+}
+
+function easeInOut(t) { return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t; }
+
+function updateCameraAnimation() {
+  if (!camAnim.active) return;
+  camAnim.t += camAnim.speed;
+  if (camAnim.t >= 1) { camAnim.t = 1; camAnim.active = false; }
+  const e = easeInOut(camAnim.t);
+  camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, e);
+  controls.target.lerpVectors(camAnim.fromTarget, camAnim.toTarget, e);
+  controls.update();
+}
+
+// ═══════════════════════════════════════════════════════════
+// BUILDING GLOW SYSTEM
+// ═══════════════════════════════════════════════════════════
+
+const glowState = { targets: {}, time: 0 };
+
+function setGlow(id, intensity, instant) {
+  glowState.targets[id] = intensity;
+  if (instant) applyGlow(id, intensity);
+}
+
+function applyGlow(id, intensity) {
+  const bm = buildingMeshes[id];
+  if (!bm) return;
+  bm.emissiveMats.forEach(m => { m.emissiveIntensity = intensity; });
+  if (instSpots[id]) instSpots[id].intensity = intensity * 1.8;
+}
+
+function updateGlows(delta) {
+  glowState.time += delta;
+  Object.keys(glowState.targets).forEach(id => {
+    const target = glowState.targets[id];
+    const bm = buildingMeshes[id];
+    if (!bm) return;
+    bm.emissiveMats.forEach(m => {
+      const cur = m.emissiveIntensity;
+      const diff = target - cur;
+      if (Math.abs(diff) < 0.01) { m.emissiveIntensity = target; }
+      else { m.emissiveIntensity += diff * 0.08; }
+    });
+    if (instSpots[id]) {
+      const cur = instSpots[id].intensity;
+      const tgt = target * 1.8;
+      instSpots[id].intensity += (tgt - cur) * 0.08;
+    }
+  });
+  // Trilogue orb pulse
+  if (buildingMeshes.trilogueOrbMat) {
+    const tgt = glowState.targets['trilogue'] || 0;
+    const pulse = tgt > 0 ? tgt * (0.8 + 0.4 * Math.sin(glowState.time * 3)) : 0;
+    buildingMeshes.trilogueOrbMat.emissiveIntensity += (pulse - buildingMeshes.trilogueOrbMat.emissiveIntensity) * 0.1;
+    trilogueLight.intensity += (tgt * 2.5 - trilogueLight.intensity) * 0.08;
+  }
+}
+
+function clearAllGlows() {
+  ['commission', 'parliament', 'council', 'trilogue'].forEach(id => setGlow(id, 0));
+}
+
+
+// ═══════════════════════════════════════════════════════════
+// JOURNEY CONTROLLER
+// ═══════════════════════════════════════════════════════════
+
+let currentStep = 0;
+let journeyStarted = false;
+
+const stepAnimations = {
+  commission_glow: () => {
+    clearAllGlows();
+    setGlow('commission', 1.4);
+    proposalMesh.position.set(0, 28, -95);
+    proposalMesh.visible = true;
+    proposalLight.intensity = 1.5;
+    propAnim.active = false;
+  },
+  proposal_sent: () => {
+    clearAllGlows();
+    setGlow('commission', 0.9);
+    // Send one copy to Parliament, one to Council simultaneously
+    proposalMesh.position.set(0, 28, -95);
+    proposalMesh.visible = true;
+    proposalMesh2.position.set(0, 28, -95);
+    proposalMesh2.visible = true;
+    animateProposalAlongPath('commToParl', 0, 0.007, null);
+    setTimeout(() => animateProposalAlongPath('commToCouncil', 1, 0.007, null), 200);
+  },
+  parliament_glow: () => {
+    clearAllGlows();
+    setGlow('parliament', 1.4);
+    proposalMesh.position.set(-88, 18, 65);
+    proposalMesh.visible = true;
+    proposalMesh2.visible = false;
+    propAnim.active = false;
+  },
+  council_glow: () => {
+    clearAllGlows();
+    setGlow('council', 1.4);
+    proposalMesh.position.set(88, 18, 65);
+    proposalMesh.visible = true;
+    proposalMesh2.visible = false;
+    propAnim.active = false;
+  },
+  both_glow: () => {
+    clearAllGlows();
+    setGlow('parliament', 1.0);
+    setGlow('council', 1.0);
+    proposalMesh.position.set(-88, 18, 65);
+    proposalMesh.visible = true;
+    proposalMesh2.position.set(88, 18, 65);
+    proposalMesh2.visible = true;
+    propAnim.active = false; propAnim.active2 = false;
+  },
+  trilogue_start: () => {
+    clearAllGlows();
+    setGlow('trilogue', 1.0);
+    setGlow('commission', 0.5);
+    setGlow('parliament', 0.5);
+    setGlow('council', 0.5);
+    // All three proposals converge on trilogue center
+    proposalMesh.position.set(-88, 18, 65);
+    proposalMesh.visible = true;
+    proposalMesh2.visible = false;
+    animateProposalAlongPath('parlToTrilogue', 0, 0.008, null);
+  },
+  trilogue_negotiate: () => {
+    clearAllGlows();
+    setGlow('trilogue', 1.6);
+    proposalMesh.position.set(0, 12, 10);
+    proposalMesh.visible = true;
+    proposalMesh2.visible = false;
+    propAnim.active = false;
+  },
+  agreement: () => {
+    clearAllGlows();
+    setGlow('trilogue', 2.5);
+    setGlow('commission', 1.2);
+    setGlow('parliament', 1.2);
+    setGlow('council', 1.2);
+    proposalMesh.position.set(0, 12, 10);
+    proposalMesh.visible = true;
+    proposalLight.intensity = 3.0;
+    propAnim.active = false;
+  },
+  formal_adoption: () => {
+    clearAllGlows();
+    setGlow('parliament', 1.3);
+    setGlow('council', 1.3);
+    proposalMesh.visible = false;
+    proposalMesh2.visible = false;
+    propAnim.active = false;
+    // Stagger the glows to simulate sequential voting
+    setTimeout(() => { setGlow('parliament', 0.6); setGlow('council', 1.6); }, 1800);
+    setTimeout(() => { setGlow('parliament', 1.6); setGlow('council', 0.6); }, 3400);
+    setTimeout(() => { setGlow('parliament', 1.2); setGlow('council', 1.2); }, 5000);
+  },
+  celebrate: () => {
+    clearAllGlows();
+    setGlow('commission', 1.5);
+    setGlow('parliament', 1.5);
+    setGlow('council', 1.5);
+    setGlow('trilogue', 2.0);
+    proposalMesh.position.set(0, 15, 10);
+    proposalMesh.visible = true;
+    proposalLight.intensity = 4.0;
+    // Float the proposal upward
+    propAnim.active = false;
+    let t = 0;
+    const rise = setInterval(() => {
+      t += 0.02;
+      proposalMesh.position.y = 15 + t * 60;
+      proposalMesh.rotation.y += 0.06;
+      haloMat.opacity = Math.max(0, 0.15 - t * 0.1);
+      if (t >= 1) { clearInterval(rise); proposalMesh.visible = false; }
+    }, 16);
+  },
+};
+
+function goToStep(n) {
+  if (n < 0 || n >= JOURNEY.length) return;
+  currentStep = n;
+  const step = JOURNEY[n];
+
+  // Camera
+  if (step.camera && CAM_PRESETS[step.camera]) flyTo(step.camera);
+
+  // Glow + proposal
+  if (step.animate && stepAnimations[step.animate]) {
+    stepAnimations[step.animate]();
+  } else if (!step.animate) {
+    clearAllGlows();
+    proposalMesh.visible = false;
+    proposalMesh2.visible = false;
+  }
+
+  updateUI();
+}
+
+
+// ═══════════════════════════════════════════════════════════
+// UI MANAGEMENT
+// ═══════════════════════════════════════════════════════════
+
+const spPhase    = document.getElementById('sp-phase');
+const spTitle    = document.getElementById('sp-title');
+const spDesc     = document.getElementById('sp-desc');
+const spCallout  = document.getElementById('sp-callout');
+const btnPrev    = document.getElementById('btn-prev');
+const btnNext    = document.getElementById('btn-next');
+const stepNum    = document.getElementById('step-num');
+const stepTotal  = document.getElementById('step-total');
+const tooltip    = document.getElementById('tooltip');
+const infoPanel  = document.getElementById('info-panel');
+const ipTag      = document.getElementById('ip-tag');
+const ipName     = document.getElementById('ip-name');
+const ipRole     = document.getElementById('ip-role');
+const ipBody     = document.getElementById('ip-body');
+
+stepTotal.textContent = JOURNEY.length;
+
+// Build timeline
+const timeline = document.getElementById('timeline');
+JOURNEY.forEach((s, i) => {
+  const el = document.createElement('div');
+  el.className = 'tl-step';
+  el.innerHTML = `<div class="tl-dot"></div><div class="tl-label">${s.phase}</div>`;
+  el.addEventListener('click', () => { if (journeyStarted) goToStep(i); });
+  timeline.appendChild(el);
+});
+
+function updateUI() {
+  const step = JOURNEY[currentStep];
+
+  // Story panel
+  spPhase.textContent = step.phase;
+  spTitle.textContent = step.title;
+  spDesc.textContent  = step.desc;
+  spCallout.innerHTML = step.callout;
+
+  // Buttons
+  btnPrev.disabled = currentStep === 0;
+  btnNext.textContent = currentStep === JOURNEY.length - 1 ? 'Finish ✓' : 'Next →';
+  btnNext.disabled = false;
+
+  // Step counter
+  stepNum.textContent = currentStep + 1;
+
+  // Timeline dots
+  document.querySelectorAll('.tl-step').forEach((el, i) => {
+    el.classList.toggle('active', i === currentStep);
+    el.classList.toggle('done', i < currentStep);
+  });
+}
+
+function showJourney() {
+  journeyStarted = true;
+  document.getElementById('welcome').classList.add('hidden');
+  document.getElementById('story-panel').classList.add('visible');
+  document.getElementById('timeline').classList.add('visible');
+  document.getElementById('step-counter').classList.add('visible');
+  document.getElementById('controls-hint').classList.add('visible');
+  goToStep(0);
+}
+
+// Welcome button
+document.getElementById('welcome-btn').addEventListener('click', showJourney);
+
+// Nav buttons
+btnPrev.addEventListener('click', () => { if (currentStep > 0) goToStep(currentStep - 1); });
+btnNext.addEventListener('click', () => {
+  if (currentStep < JOURNEY.length - 1) goToStep(currentStep + 1);
+});
+
+// Info panel
+document.getElementById('ip-close').addEventListener('click', () => {
+  infoPanel.classList.remove('open');
+});
+
+function openInfoPanel(id) {
+  const inst = INSTITUTIONS[id];
+  if (!inst) return;
+
+  ipTag.textContent = 'EU Institution';
+  ipTag.style.color = inst.labelColor;
+  ipName.textContent = inst.name;
+  ipRole.textContent = inst.role;
+
+  ipBody.innerHTML = `
+    <p class="ip-desc">${inst.desc}</p>
+    <div class="ip-section-title">Role in Trilogue</div>
+    <div class="ip-callout">${inst.trilogue}</div>
+    <div class="ip-section-title">Key Facts</div>
+    ${inst.facts.map(f => `<div class="ip-fact">${f}</div>`).join('')}
+  `;
+
+  infoPanel.classList.add('open');
+}
+
+
+// ═══════════════════════════════════════════════════════════
+// INTERACTION (hover + click)
+// ═══════════════════════════════════════════════════════════
+
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+let hoveredObj = null;
+const hoverMats = new Map(); // mesh → original emissive backup
+
+function onMouseMove(e) {
+  mouse.x =  (e.clientX / window.innerWidth)  * 2 - 1;
+  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(clickables, false);
+  const hit = hits.length > 0 ? hits[0].object : null;
+
+  if (hit !== hoveredObj) {
+    hoveredObj = hit;
+    renderer.domElement.style.cursor = hit ? 'pointer' : 'default';
+  }
+
+  if (hit) {
+    const inst = INSTITUTIONS[hit.userData.id];
+    tooltip.style.left  = (e.clientX + 14) + 'px';
+    tooltip.style.top   = (e.clientY - 10) + 'px';
+    tooltip.textContent = inst ? inst.name : hit.userData.id;
+    tooltip.style.opacity = '1';
+  } else {
+    tooltip.style.opacity = '0';
+  }
+}
+
+function onClick(e) {
+  // Don't fire if user was dragging
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(clickables, false);
+  if (hits.length === 0) return;
+  const obj = hits[0].object;
+  if (obj.userData.type === 'institution') {
+    openInfoPanel(obj.userData.id);
+  }
+}
+
+renderer.domElement.addEventListener('mousemove', onMouseMove);
+renderer.domElement.addEventListener('click', onClick);
+
+// Keyboard: left/right arrow keys for step navigation
+document.addEventListener('keydown', e => {
+  if (!journeyStarted) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+    if (currentStep < JOURNEY.length - 1) goToStep(currentStep + 1);
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+    if (currentStep > 0) goToStep(currentStep - 1);
+  } else if (e.key === 'Escape') {
+    infoPanel.classList.remove('open');
+  }
+});
+
+// ═══════════════════════════════════════════════════════════
+// FLOATING EU STARS (decorative particles above the scene)
+// ═══════════════════════════════════════════════════════════
+
+const floatStars = [];
+for (let i = 0; i < 12; i++) {
+  const geo = new THREE.OctahedronGeometry(0.8 + Math.random() * 0.6, 0);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xFFCC00, emissive: 0xFFAA00, emissiveIntensity: 0.6, roughness: 0.3 });
+  const mesh = new THREE.Mesh(geo, mat);
+  const angle = (i / 12) * Math.PI * 2;
+  const r = 90 + Math.random() * 60;
+  mesh.position.set(Math.cos(angle) * r, 55 + Math.random() * 40, Math.sin(angle) * r);
+  mesh.userData.baseY = mesh.position.y;
+  mesh.userData.phase = Math.random() * Math.PI * 2;
+  mesh.userData.speed = 0.3 + Math.random() * 0.4;
+  scene.add(mesh);
+  floatStars.push(mesh);
+}
+
+function updateFloatStars(t) {
+  floatStars.forEach(s => {
+    s.position.y = s.userData.baseY + Math.sin(t * s.userData.speed + s.userData.phase) * 4;
+    s.rotation.y += 0.008;
+    s.rotation.x += 0.004;
+  });
+}
+
+
+// ═══════════════════════════════════════════════════════════
+// ANIMATION LOOP
+// ═══════════════════════════════════════════════════════════
+
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const delta = clock.getDelta();
+  const elapsed = clock.getElapsedTime();
+
+  controls.update();
+  updateCameraAnimation();
+  updateProposalAnimation(delta);
+  updateGlows(delta);
+  updateFloatStars(elapsed);
+
+  // Idle rotation of proposal when stationary
+  if (proposalMesh.visible && !propAnim.active) {
+    proposalMesh.rotation.y += delta * 1.2;
+  }
+  if (proposalMesh2.visible && !propAnim.active2) {
+    proposalMesh2.rotation.y -= delta * 1.2;
+  }
+
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+}
+
+// ═══════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════
+
+buildEnvironment();
+buildCommission();
+buildParliament();
+buildCouncil();
+buildTrilogueCenter();
+
+// Hide proposal until journey starts
+proposalMesh.visible = false;
+proposalMesh2.visible = false;
+
+// Gentle overview camera drift while on welcome screen
+let welcomeDrift = true;
+const welcomeAnim = () => {
+  if (!welcomeDrift) return;
+  const t = Date.now() * 0.00018;
+  camera.position.x = Math.sin(t) * 30;
+  camera.position.z = 210 + Math.cos(t * 0.7) * 20;
+  camera.position.y = 155 + Math.sin(t * 0.5) * 10;
+  camera.lookAt(0, 0, 10);
+  requestAnimationFrame(welcomeAnim);
+};
+welcomeAnim();
+
+document.getElementById('welcome-btn').addEventListener('click', () => {
+  welcomeDrift = false;
+}, { once: true });
+
+animate();
+
+</script>
+</body>
+</html>
