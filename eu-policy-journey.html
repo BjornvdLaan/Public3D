@@ -386,7 +386,6 @@ const labelRenderer = new CSS2DRenderer();
 labelRenderer.setSize(window.innerWidth, window.innerHeight);
 labelRenderer.domElement.id = 'label-renderer';
 document.getElementById('label-renderer').replaceWith(labelRenderer.domElement);
-labelRenderer.domElement.id = 'label-renderer';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xdde8f8);
@@ -526,15 +525,15 @@ const buildingMeshes = {};
 const clickables = [];
 const labelRefs = []; // { div, key } for i18n updates
 
-function makeWindowGrid(width, height, depth, color, rows, cols) {
+function makeWindowGrid(width, height, depth, rows, cols) {
   const group = new THREE.Group();
   const winW = (width * 0.75) / cols;
   const winH = (height * 0.65) / rows;
   const winMat = new THREE.MeshStandardMaterial({ color: 0xAAD4F5, emissive: 0x224466, emissiveIntensity: 0.4, roughness: 0.2, metalness: 0.8 });
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const x = -((cols - 1) / 2) * (width * 0.75 / cols) + c * (width * 0.75 / cols);
-      const y = (r + 0.5) * (height * 0.65 / rows) - height * 0.3;
+      const x = (c - (cols - 1) / 2) * winW;
+      const y = (r + 0.5) * winH - height * 0.3;
       const win = new THREE.Mesh(new THREE.BoxGeometry(winW * 0.7, winH * 0.72, depth * 0.05), winMat);
       win.position.set(x, y, depth / 2 + 0.05);
       group.add(win);
@@ -578,7 +577,7 @@ function buildCommission() {
     wing.rotation.y = -rad;
     wing.castShadow = true; wing.receiveShadow = true;
     group.add(wing);
-    const wins = makeWindowGrid(28, 36, 10, 0xAAD4F5, 6, 3);
+    const wins = makeWindowGrid(28, 36, 10, 6, 3);
     wins.position.copy(wing.position);
     wins.rotation.copy(wing.rotation);
     group.add(wins);
@@ -620,7 +619,7 @@ function buildParliament() {
   const body = new THREE.Mesh(new THREE.BoxGeometry(48, 28, 22), mat);
   body.position.y = 15; body.castShadow = true; body.receiveShadow = true;
   group.add(body);
-  group.add((() => { const w = makeWindowGrid(48, 28, 22, 0xAAD4F5, 5, 7); w.position.y = 15; return w; })());
+  group.add((() => { const w = makeWindowGrid(48, 28, 22, 5, 7); w.position.y = 15; return w; })());
 
   const hemGeo = new THREE.CylinderGeometry(13, 13, 32, 24, 1, true, -Math.PI * 0.5, Math.PI);
   const hem = new THREE.Mesh(hemGeo, mat);
@@ -668,7 +667,7 @@ function buildCouncil() {
   const tower = new THREE.Mesh(new THREE.BoxGeometry(28, 34, 28), mat);
   tower.position.y = 22; tower.castShadow = true; tower.receiveShadow = true;
   group.add(tower);
-  group.add((() => { const w = makeWindowGrid(28, 34, 28, 0xAAD4F5, 6, 4); w.position.y = 22; return w; })());
+  group.add((() => { const w = makeWindowGrid(28, 34, 28, 6, 4); w.position.y = 22; return w; })());
 
   const eggGeo = new THREE.SphereGeometry(9, 20, 14);
   eggGeo.scale(1, 1.3, 1);
@@ -783,7 +782,7 @@ function buildExpandedBodies() {
     group.add(main);
 
     // Windows
-    const wins = makeWindowGrid(body.w, body.h, body.w, 0xAAD4F5, Math.max(2, Math.floor(body.h / 3)), Math.max(2, Math.floor(body.w / 3)));
+    const wins = makeWindowGrid(body.w, body.h, body.w, Math.max(2, Math.floor(body.h / 3)), Math.max(2, Math.floor(body.w / 3)));
     wins.position.y = body.h / 2 + 1.5;
     group.add(wins);
 
@@ -813,6 +812,7 @@ function buildExpandedBodies() {
 
 function enterExploreMode() {
   exploreMode = true;
+  clearStepTimers();
 
   // Hide journey UI
   document.getElementById('story-panel').classList.remove('visible');
@@ -1094,6 +1094,24 @@ function clearAllGlows() {
 let currentStep = 0;
 let journeyStarted = false;
 
+// Timers started by step animations. They must not outlive the step:
+// a stale timeout from e.g. formal_adoption would otherwise override
+// the glow state of whatever step the user has since navigated to.
+const stepTimeouts = [];
+const stepIntervals = [];
+function stepTimeout(fn, ms) { stepTimeouts.push(setTimeout(fn, ms)); }
+function stepInterval(fn, ms) {
+  const id = setInterval(fn, ms);
+  stepIntervals.push(id);
+  return id;
+}
+function clearStepTimers() {
+  stepTimeouts.forEach(id => clearTimeout(id));
+  stepIntervals.forEach(id => clearInterval(id));
+  stepTimeouts.length = 0;
+  stepIntervals.length = 0;
+}
+
 const stepAnimations = {
   commission_glow: () => {
     clearAllGlows();
@@ -1111,7 +1129,7 @@ const stepAnimations = {
     proposalMesh2.position.set(0, 28, -95);
     proposalMesh2.visible = true;
     animateProposalAlongPath('commToParl', 0, 0.007, null);
-    setTimeout(() => animateProposalAlongPath('commToCouncil', 1, 0.007, null), 200);
+    stepTimeout(() => animateProposalAlongPath('commToCouncil', 1, 0.007, null), 200);
   },
   parliament_glow: () => {
     clearAllGlows();
@@ -1176,9 +1194,9 @@ const stepAnimations = {
     proposalMesh.visible = false;
     proposalMesh2.visible = false;
     propAnim.active = false;
-    setTimeout(() => { setGlow('parliament', 0.6); setGlow('council', 1.6); }, 1800);
-    setTimeout(() => { setGlow('parliament', 1.6); setGlow('council', 0.6); }, 3400);
-    setTimeout(() => { setGlow('parliament', 1.2); setGlow('council', 1.2); }, 5000);
+    stepTimeout(() => { setGlow('parliament', 0.6); setGlow('council', 1.6); }, 1800);
+    stepTimeout(() => { setGlow('parliament', 1.6); setGlow('council', 0.6); }, 3400);
+    stepTimeout(() => { setGlow('parliament', 1.2); setGlow('council', 1.2); }, 5000);
   },
   celebrate: () => {
     clearAllGlows();
@@ -1191,7 +1209,7 @@ const stepAnimations = {
     proposalLight.intensity = 4.0;
     propAnim.active = false;
     let tt = 0;
-    const rise = setInterval(() => {
+    const rise = stepInterval(() => {
       tt += 0.02;
       proposalMesh.position.y = 15 + tt * 60;
       proposalMesh.rotation.y += 0.06;
@@ -1203,6 +1221,8 @@ const stepAnimations = {
 
 function goToStep(n) {
   if (n < 0 || n >= JOURNEY.length) return;
+  clearStepTimers();
+  haloMat.opacity = 0.15;
   currentStep = n;
   const step = JOURNEY[n];
 
@@ -1323,43 +1343,47 @@ const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
 let hoveredObj = null;
 
-function onMouseMove(e) {
-  mouse.x =  (e.clientX / window.innerWidth)  * 2 - 1;
-  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
-
+function pickAt(clientX, clientY) {
+  mouse.x =  (clientX / window.innerWidth)  * 2 - 1;
+  mouse.y = -(clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(mouse, camera);
   const hits = raycaster.intersectObjects(clickables, false);
-  const hit = hits.length > 0 ? hits[0].object : null;
+  return hits.length > 0 ? hits[0].object : null;
+}
 
+function showTooltip(hit, clientX, clientY) {
+  if (!hit) {
+    tooltip.style.opacity = '0';
+    return;
+  }
+  const ud = hit.userData;
+  tooltip.style.left = (clientX + 14) + 'px';
+  tooltip.style.top  = (clientY - 10) + 'px';
+
+  if (ud.type === 'institution') {
+    tooltip.innerHTML = t('tooltip.institutionDetail', {
+      name: t('institutions.' + ud.id + '.name'),
+      role: t('institutions.' + ud.id + '.role')
+    });
+  } else if (ud.type === 'expanded') {
+    tooltip.innerHTML = `<strong>${t('explore.bodies.' + ud.id + '.name')}</strong><br>${t('explore.bodies.' + ud.id + '.desc')}`;
+  }
+  tooltip.style.opacity = '1';
+}
+
+function onMouseMove(e) {
+  const hit = pickAt(e.clientX, e.clientY);
   if (hit !== hoveredObj) {
     hoveredObj = hit;
     renderer.domElement.style.cursor = hit ? 'pointer' : 'default';
   }
-
-  if (hit) {
-    const ud = hit.userData;
-    tooltip.style.left  = (e.clientX + 14) + 'px';
-    tooltip.style.top   = (e.clientY - 10) + 'px';
-
-    if (ud.type === 'institution') {
-      tooltip.innerHTML = t('tooltip.institutionDetail', {
-        name: t('institutions.' + ud.id + '.name'),
-        role: t('institutions.' + ud.id + '.role')
-      });
-    } else if (ud.type === 'expanded') {
-      tooltip.innerHTML = `<strong>${t('explore.bodies.' + ud.id + '.name')}</strong><br>${t('explore.bodies.' + ud.id + '.desc')}`;
-    }
-    tooltip.style.opacity = '1';
-  } else {
-    tooltip.style.opacity = '0';
-  }
+  showTooltip(hit, e.clientX, e.clientY);
 }
 
+// Also show details on click/tap — touch devices never fire mousemove
 function onClick(e) {
-  raycaster.setFromCamera(mouse, camera);
-  const hits = raycaster.intersectObjects(clickables, false);
-  if (hits.length === 0) return;
-  // No panel — tooltip on hover is sufficient
+  const hit = pickAt(e.clientX, e.clientY);
+  showTooltip(hit, e.clientX, e.clientY);
 }
 
 renderer.domElement.addEventListener('mousemove', onMouseMove);
@@ -1424,13 +1448,8 @@ I18N.onLangChange = (lang) => {
   updateLangButtons();
 
   // Update current journey step UI if journey started
+  // (explore overlay text was already refreshed above)
   if (journeyStarted && !exploreMode) updateUI();
-  else if (journeyStarted && exploreMode) {
-    // Just update explore overlay text
-    document.getElementById('explore-title').textContent = t('explore.title');
-    document.getElementById('explore-subtitle').textContent = t('explore.subtitle');
-    document.getElementById('explore-back').textContent = t('explore.back');
-  }
 };
 
 

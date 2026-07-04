@@ -392,7 +392,9 @@ const camera = new THREE.PerspectiveCamera(55, W / H, 0.5, 800);
 camera.position.set(0, 140, 200);
 camera.lookAt(0, 0, 0);
 
-const controls = new OrbitControls(camera, labelRenderer.domElement);
+// Attach to the canvas: the label overlay has pointer-events: none,
+// so events never reach it and controls bound to it would be dead.
+const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 0, 0);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;

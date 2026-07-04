@@ -46,6 +46,10 @@ window.I18N = {
       const saved = localStorage.getItem('public3d-lang');
       if (saved && this.translations[saved]) return saved;
     } catch {}
+    for (const l of navigator.languages || [navigator.language || '']) {
+      const code = String(l).slice(0, 2).toLowerCase();
+      if (this.translations[code]) return code;
+    }
     return this.defaultLang;
   }
 };
